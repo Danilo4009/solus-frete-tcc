@@ -1,0 +1,300 @@
+<title>Laboratório de Observabilidade Solus Frete</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: caderno de estudo — coluna de leitura única, navegação fixa por dia, progresso como linha do tempo */
+:root{
+  --bg:#f6f7f5; --fg:#1d2420; --muted:#5b6660; --line:#d9dfdb; --accent:#c2541b; --soft:#ecefec; --ok:#2f7d4f; --nav:#f6f7f5ee;
+  --display:"Fraunces",Georgia,serif; --body:"Source Sans 3",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151a17;--fg:#e4e9e5;--muted:#9aa69f;--line:#2d3631;--accent:#ee8a52;--soft:#1e2521;--ok:#6cc28f;--nav:#151a17ee;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#151a17;--fg:#e4e9e5;--muted:#9aa69f;--line:#2d3631;--accent:#ee8a52;--soft:#1e2521;--ok:#6cc28f;--nav:#151a17ee;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:17px/1.6 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--nav)}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--nav);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)))}
+nav div{max-width:760px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;padding:10px max(16px,env(safe-area-inset-left,0px))}
+nav a{font:13px var(--mono);color:var(--muted);text-decoration:none;padding:5px 10px;border-radius:5px;white-space:nowrap}
+nav a:hover,nav a:focus-visible{color:var(--fg);background:var(--soft);outline:none}
+nav a.off{opacity:.45;pointer-events:none}
+main{max-width:720px;margin:0 auto;display:grid;gap:56px;padding-top:40px}
+h1,h2{font-family:var(--display);font-weight:600;text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:2.2rem} h2{font-size:1.6rem} h3{font-size:1.1rem;margin:8px 0 0} h4{font-size:1rem;margin:4px 0 0}
+p,ul,ol{margin:0} ul,ol{padding-left:1.25em;display:grid;gap:4px}
+.lead{color:var(--muted);font-size:1.1rem;margin-top:12px}
+.eyebrow{font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+section{display:grid;gap:14px;scroll-margin-top:64px}
+.bloco{display:grid;gap:12px}
+code{font:.86em var(--mono);background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font:13px/1.55 var(--mono);background:var(--soft);padding:14px;border-radius:6px;overflow-x:auto;margin:0}
+pre code{background:none;padding:0;font-size:inherit}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.94rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:.84rem}
+.fases{display:grid;border-left:2px solid var(--line);margin-left:6px}
+.fase{position:relative;padding:0 0 22px 24px;display:grid;gap:4px;min-width:0}
+.fase::before{content:"";position:absolute;left:-7px;top:7px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--line)}
+.fase.feito::before{background:var(--ok);border-color:var(--ok)}
+.fase.agora::before{border-color:var(--accent)}
+.dia{font:12px var(--mono);color:var(--muted)}
+.estado{font:11px var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--muted);margin-left:6px}
+.feito .estado{color:var(--ok);border-color:var(--ok)}
+.agora .estado{color:var(--accent);border-color:var(--accent)}
+.nota{border-left:3px solid var(--accent);padding:4px 0 4px 14px;color:var(--muted)}
+.cab{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:28px}
+.meta{font:13px var(--mono);color:var(--muted)}
+</style>
+
+<nav aria-label="Seções"><div>
+  <a href="#plano">Plano</a>
+  <a href="#dia-1">Dia 1 · Ambiente</a>
+  <a href="#dia-2">Dia 2 · Métricas</a>
+  <a class="off" href="#dia-3">Dia 3 · Logs</a>
+  <a class="off" href="#dia-4">Dia 4 · Traces</a>
+  <a class="off" href="#dia-5">Dia 5 · Alertas</a>
+  <a class="off" href="#dia-6">Dia 6 · Carga</a>
+  <a href="#comandos">Comandos</a>
+</div></nav>
+
+<main>
+<header>
+  <div class="eyebrow">Material de estudo · atualizado em 11/12/2026</div>
+  <h1>Laboratório de Observabilidade Solus Frete</h1>
+  <p class="lead">Instrumentar a API do Solus Frete (Node/Express + MySQL) com métricas, logs e traces, visualizar tudo no Grafana e treinar o diagnóstico de problemas reais.</p>
+</header>
+
+<!-- ================= PLANO ================= -->
+<section id="plano">
+  <h2>Plano e progresso</h2>
+  <p>A ideia é usar um sistema que eu já conheço como laboratório. No fim, devo responder com dados três perguntas: <i>a API está saudável?</i>, <i>por que este pedido demorou?</i> e <i>o que aconteceu quando caiu?</i></p>
+  <div class="fases">
+    <div class="fase feito"><span class="dia">Dia 1 <span class="estado">feito</span></span><b>Ambiente do laboratório</b><span>Docker via Colima, MySQL, API e Grafana LGTM num único compose.</span></div>
+    <div class="fase feito"><span class="dia">Dia 2 <span class="estado">feito</span></span><b>Métricas</b><span>OpenTelemetry na API, métricas de negócio e dashboard RED.</span></div>
+    <div class="fase agora"><span class="dia">Dia 3 <span class="estado">próximo</span></span><b>Logs</b><span>Logs em JSON (pino) com <code>trace_id</code>, enviados ao Loki; consultas LogQL.</span></div>
+    <div class="fase"><span class="dia">Dia 4</span><b>Traces</b><span>Caminho de um <code>POST /pedidos</code>: rota → preço → MySQL, no Tempo.</span></div>
+    <div class="fase"><span class="dia">Dia 5</span><b>Alertas e SLO</b><span>99% sem erro, p95 &lt; 500 ms; alertas com runbook.</span></div>
+    <div class="fase"><span class="dia">Dia 6</span><b>Carga e incidentes</b><span>k6 simulando clientes, falhas injetadas e relatório de 3 incidentes.</span></div>
+    <div class="fase"><span class="dia">Dia 7 · opcional</span><b>Produção</b><span>API do Railway enviando dados ao Grafana Cloud gratuito.</span></div>
+  </div>
+  <div class="tbl"><table>
+    <tr><th>Papel</th><th>Ferramenta</th><th>Uso no laboratório</th></tr>
+    <tr><td>Painéis e alertas</td><td>Grafana</td><td>Dashboards, exploração e regras de alerta</td></tr>
+    <tr><td>Métricas</td><td>Prometheus</td><td>Volume, erros, latência e números de negócio</td></tr>
+    <tr><td>Logs</td><td>Loki</td><td>Logs em JSON buscados com LogQL</td></tr>
+    <tr><td>Traces</td><td>Tempo</td><td>Caminho de cada requisição</td></tr>
+    <tr><td>Coleta</td><td>OpenTelemetry</td><td>Instrumentação padrão, sem prender o código a um fornecedor</td></tr>
+    <tr><td>Carga</td><td>k6</td><td>Simular clientes pedindo frete</td></tr>
+  </table></div>
+</section>
+
+<!-- ================= DIA 1 ================= -->
+<section id="dia-1">
+  <div class="cab"><div class="eyebrow">Dia 1</div><h2>Preparação do ambiente</h2><span class="meta">commit dc5bce3</span></div>
+  <p>Objetivo: subir, com um único comando, a API do Solus Frete, o MySQL e uma stack completa do Grafana no Mac.</p>
+
+  <div class="bloco">
+    <h3>Conceitos</h3>
+    <p><b>Observabilidade</b> é a capacidade de entender o estado interno de um sistema a partir dos dados que ele emite. <b>Monitoramento</b> é olhar sinais conhecidos (está no ar? erro alto?). Observabilidade é conseguir investigar problemas que você não previu.</p>
+    <div class="tbl"><table>
+      <tr><th>Pilar</th><th>Pergunta que responde</th><th>Ferramenta</th></tr>
+      <tr><td>Métricas</td><td><i>Quanto?</i> Números agregados no tempo (req/s, % erro, latência)</td><td>Prometheus</td></tr>
+      <tr><td>Logs</td><td><i>O quê?</i> Eventos individuais com detalhe</td><td>Loki</td></tr>
+      <tr><td>Traces</td><td><i>Onde?</i> Caminho de uma requisição entre componentes</td><td>Tempo</td></tr>
+    </table></div>
+    <p><b>Stack LGTM:</b> Loki, Grafana, Tempo e Mimir/Prometheus. A imagem <code>grafana/otel-lgtm</code> junta tudo num contêiner, ótima para estudo e não indicada para produção.</p>
+    <p><b>OpenTelemetry (OTel):</b> padrão aberto para gerar e enviar telemetria. O código fala OTel; o destino (Grafana local, Grafana Cloud, Datadog) é só configuração. O protocolo de envio é o <b>OTLP</b>, nas portas 4317 (gRPC) e 4318 (HTTP).</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Arquitetura</h3>
+<pre>
+ gerador de tráfego / app
+          │
+          ▼
+ ┌──────────────┐   SQL   ┌─────────┐
+ │ API  :3333   │───────▶│ MySQL   │
+ └──────┬───────┘         └─────────┘
+        │ OTLP http :4318 (a cada 10 s)
+        ▼
+ ┌────────────────────────────────────────┐
+ │ grafana/otel-lgtm                      │
+ │ Collector → Prometheus / Loki / Tempo  │
+ │ Grafana :3000                          │
+ └────────────────────────────────────────┘</pre>
+  </div>
+
+  <div class="bloco">
+    <h3>O que foi feito</h3>
+    <ol>
+      <li>Ferramentas pelo Homebrew: <code>brew install colima docker docker-compose k6</code> e <code>colima start --cpu 2 --memory 4 --disk 30</code>. O <b>Colima</b> é uma máquina virtual leve que roda o Docker no macOS; o <b>k6</b> é a ferramenta de carga da Grafana (Dia 6).</li>
+      <li>Branch <code>lab/observabilidade</code> num <i>git worktree</i> separado, para não misturar com a <code>main</code>: <code>git worktree add -b lab/observabilidade ~/Developer/solus-frete-obs main</code>.</li>
+      <li><code>api/Dockerfile</code>: empacota a API em Node 22.</li>
+      <li><code>observabilidade/docker-compose.yml</code> com três serviços:
+        <ul>
+          <li><b>mysql</b>: carrega <code>db/01_schema.sql</code> e <code>db/02_seed.sql</code> na primeira subida e tem <i>healthcheck</i>, para a API só subir com o banco pronto.</li>
+          <li><b>api</b>: recebe as variáveis <code>OTEL_*</code> que dizem para onde mandar a telemetria.</li>
+          <li><b>lgtm</b>: Grafana na porta 3000 e receptor OTLP nas portas 4317/4318.</li>
+        </ul></li>
+    </ol>
+  </div>
+
+  <div class="bloco">
+    <h3>Verificação</h3>
+<pre><code>curl localhost:3333/health      # {"status":"ok","banco":"conectado"}
+curl localhost:3000/api/health  # {"database":"ok", ...}
+docker stats --no-stream        # cerca de 1,2 GB de RAM no total</code></pre>
+  </div>
+
+  <div class="bloco">
+    <h3>Exercícios</h3>
+    <ol>
+      <li>No Grafana, abra <b>Connections → Data sources</b>. Quais fontes já existem e o que cada uma guarda?</li>
+      <li>Rode <code>docker compose -f observabilidade/docker-compose.yml logs -f api</code> e faça uma requisição. Onde esse log aparece hoje? (Só no terminal; o Dia 3 resolve.)</li>
+      <li>Pare o MySQL (<code>docker compose ... stop mysql</code>) e chame <code>/health</code>. Que resposta vem? Esse é o sinal que vamos alertar no Dia 5.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ================= DIA 2 ================= -->
+<section id="dia-2">
+  <div class="cab"><div class="eyebrow">Dia 2</div><h2>Métricas</h2><span class="meta">commit 8d16238</span></div>
+  <p>Objetivo: fazer a API emitir métricas técnicas (saúde) e de negócio, e montar o dashboard <b>“API Solus Frete — Visão geral”</b>.</p>
+
+  <div class="bloco">
+    <h3>Em uma frase</h3>
+    <p>Ensinamos a API a contar o que faz (requisições, erros, tempo, cotações, pedidos) e a mandar esses números a cada 10 segundos para o Prometheus; o Grafana desenha os gráficos.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Conceitos</h3>
+    <h4>Tipos de métrica</h4>
+    <div class="tbl"><table>
+      <tr><th>Tipo</th><th>O que é</th><th>Exemplo no Solus Frete</th></tr>
+      <tr><td><b>Counter</b></td><td>Só aumenta. Interessa a taxa (<code>rate</code>) ou o aumento (<code>increase</code>).</td><td><code>solus_cotacoes_total</code></td></tr>
+      <tr><td><b>Histogram</b></td><td>Distribui valores em faixas (<i>buckets</i>). Permite médias e percentis.</td><td>duração das requisições, valor do pedido</td></tr>
+      <tr><td><b>Gauge</b></td><td>Valor do momento; sobe e desce.</td><td>conexões MySQL em uso</td></tr>
+    </table></div>
+    <h4>Atributos e cardinalidade</h4>
+    <p>Cada métrica tem atributos (<code>http_route="/cotacao"</code>, <code>categoria="Van"</code>), e cada combinação de valores vira uma <b>série temporal</b> separada. Nunca use como atributo algo com muitos valores únicos (id do pedido, telefone, e-mail): o número de séries explode, junto com o custo. Por isso a rota aparece como molde (<code>/pedidos/:id</code>) e não como URL real (<code>/pedidos/123</code>).</p>
+    <h4>Método RED</h4>
+    <ul>
+      <li><b>R</b>ate: requisições por segundo.</li>
+      <li><b>E</b>rrors: fração das requisições que falharam (5xx).</li>
+      <li><b>D</b>uration: tempo de resposta, olhando percentis.</li>
+    </ul>
+    <h4>Por que percentil e não média?</h4>
+    <p>Se 95 requisições levam 10 ms e 5 levam 3 s, a média dá cerca de 160 ms e parece normal. O <b>p95</b> é o tempo abaixo do qual estão 95% das requisições; o <b>p99</b> mostra o pior 1%, que costuma ser quem reclama.</p>
+    <h4>Nomes no Prometheus</h4>
+    <p>O OTel usa nomes com ponto (<code>http.server.request.duration</code>, unidade <code>s</code>). No Prometheus viram <code>http_server_request_duration_seconds</code>, com os sufixos <code>_count</code>, <code>_sum</code>, <code>_bucket</code> e <code>_total</code> nos counters. A unidade <code>BRL</code> do valor do pedido entra no nome: <code>solus_pedido_valor_BRL_sum</code>.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>O que mudou no código</h3>
+    <div class="tbl"><table>
+      <tr><th>Arquivo</th><th>Papel</th></tr>
+      <tr><td><code>api/src/telemetria.js</code></td><td>Liga o SDK do OpenTelemetry, exporta métricas por OTLP a cada 10 s e instrumenta <code>http</code> e <code>express</code> automaticamente.</td></tr>
+      <tr><td><code>api/src/metricas.js</code></td><td>Define as métricas de negócio com a <code>@opentelemetry/api</code>.</td></tr>
+      <tr><td><code>api/src/server.js</code></td><td>Carrega a telemetria só se <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> existir, e antes do express.</td></tr>
+      <tr><td><code>api/src/routes/cotacao.js</code></td><td>Registra cada cotação e quantas ofertas ela trouxe.</td></tr>
+      <tr><td><code>api/src/routes/pedidos.js</code></td><td>Registra pedido criado (categoria, tipo de parceiro, valor) e recusas (<code>carga_invalida</code>, <code>carga_incompativel</code>).</td></tr>
+    </table></div>
+    <ul>
+      <li><b>Por que carregar antes do express?</b> A auto-instrumentação “embrulha” os módulos no momento do <code>require</code>. Se o express já foi carregado, ela não consegue mais instrumentá-lo.</li>
+      <li><b>Por que só com a variável de ambiente?</b> No Railway e no <code>subir.sh</code> a API continua igual. Sem o SDK, as chamadas de <code>metricas.js</code> não fazem nada (<i>no-op</i>).</li>
+      <li><b><code>/health</code> é ignorado</b> nas métricas HTTP, para checagens automáticas não poluírem os números.</li>
+      <li>O gauge de conexões lê campos internos do <code>mysql2</code>, por isso está protegido com <code>try</code>.</li>
+    </ul>
+<pre><code>// metricas.js — um counter e como ele é usado
+const meter = metrics.getMeter('solus-frete');
+const pedidosCriados = meter.createCounter('solus_pedidos_criados');
+
+pedidosCriados.add(1, { categoria: 'Van', parceiro_tipo: 'motorista' });</code></pre>
+  </div>
+
+  <div class="bloco">
+    <h3>Métricas disponíveis</h3>
+    <div class="tbl"><table>
+      <tr><th>Métrica (Prometheus)</th><th>Tipo</th><th>Atributos</th></tr>
+      <tr><td><code>http_server_request_duration_seconds_*</code></td><td>histogram</td><td><code>http_route</code>, <code>http_request_method</code>, <code>http_response_status_code</code></td></tr>
+      <tr><td><code>solus_cotacoes_total</code></td><td>counter</td><td><code>cidade</code>, <code>categoria</code> (id)</td></tr>
+      <tr><td><code>solus_cotacao_ofertas_*</code></td><td>histogram</td><td><code>cidade</code></td></tr>
+      <tr><td><code>solus_pedidos_criados_total</code></td><td>counter</td><td><code>categoria</code> (nome), <code>parceiro_tipo</code></td></tr>
+      <tr><td><code>solus_pedido_valor_BRL_*</code></td><td>histogram</td><td><code>categoria</code>, <code>parceiro_tipo</code></td></tr>
+      <tr><td><code>solus_pedidos_recusados_total</code></td><td>counter</td><td><code>motivo</code></td></tr>
+      <tr><td><code>solus_db_conexoes</code></td><td>gauge</td><td><code>estado</code> (em_uso, livre)</td></tr>
+    </table></div>
+  </div>
+
+  <div class="bloco">
+    <h3>O dashboard</h3>
+    <p>Abrir em <code>http://localhost:3000/d/solus-visao-geral</code> (admin / admin). O JSON fica versionado em <code>observabilidade/grafana/dashboard-visao-geral.json</code> e é importado com <code>./observabilidade/importar-dashboard.sh</code>.</p>
+    <ul>
+      <li><b>Linha “RED — saúde da API”:</b> req/s, % de erro 5xx, p95 geral, conexões MySQL em uso, req/s por rota, respostas por status e latência p50/p95/p99 por rota.</li>
+      <li><b>Linha “Negócio”:</b> cotações por minuto por categoria, ofertas médias por cotação (o app promete até 10), pedidos criados no período, valor médio e recusas por motivo.</li>
+    </ul>
+    <p class="nota">Primeira medição: cerca de 4 req/s, 0% de erro 5xx, p95 de cerca de 8 ms, 10 ofertas por cotação e valor médio de R$ 23. As rotas são rápidas porque o banco é local e pequeno.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Gerando dados</h3>
+    <p>Como ninguém usa o app local, <code>./observabilidade/gerar-trafego.sh 30</code> faz o papel de cliente: login, cotação (Carro, Utilitário e Van), um pedido a cada 3 voltas, um pedido de 9 toneladas a cada 5 (recusado com 422), leituras de catálogo e de pedidos e uma rota inexistente (404).</p>
+  </div>
+
+  <div class="bloco">
+    <h3>PromQL usada</h3>
+<pre><code># Rate: requisições por segundo
+sum(rate(http_server_request_duration_seconds_count[$__rate_interval]))
+
+# Errors: fração de 5xx
+sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[$__rate_interval]))
+  / sum(rate(http_server_request_duration_seconds_count[$__rate_interval]))
+
+# Duration: p95 por rota
+histogram_quantile(0.95,
+  sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket[$__rate_interval])))
+
+# Média a partir de histograma = soma / contagem
+sum(rate(solus_pedido_valor_BRL_sum[$__rate_interval]))
+  / sum(rate(solus_pedido_valor_BRL_count[$__rate_interval]))
+
+# Quantos no período selecionado
+sum by (categoria) (increase(solus_pedidos_criados_total[$__range]))</code></pre>
+    <ul>
+      <li><code>rate(x[janela])</code>: aumento por segundo de um counter na janela.</li>
+      <li><code>increase(x[janela])</code>: aumento total na janela.</li>
+      <li><code>$__rate_interval</code> e <code>$__range</code>: variáveis do Grafana (janela adequada ao zoom e período inteiro).</li>
+      <li><code>sum by (label)</code>: agrega mantendo só aquele label.</li>
+      <li><code>histogram_quantile</code> precisa do label <code>le</code> (limite do bucket) no <code>sum by</code>.</li>
+    </ul>
+  </div>
+
+  <div class="bloco">
+    <h3>Exercícios</h3>
+    <ol>
+      <li>No <b>Explore</b>, rode <code>http_server_request_duration_seconds_count</code> sem filtro. Quantas séries aparecem? Por que cada combinação de rota e status é uma série?</li>
+      <li>As respostas 404 aparecem sem <code>http_route</code>. Por quê? (Nenhuma rota do express casou.)</li>
+      <li>Monte um painel de <b>taxa de conversão</b>: pedidos criados ÷ cotações.</li>
+      <li>Pare o MySQL e rode o gerador. O que muda no painel de status? E no de erro 5xx?</li>
+      <li><code>solus_cotacoes_total</code> usa a categoria como id e <code>solus_pedidos_criados_total</code> usa o nome. Qual é melhor para um dashboard? Padronize.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ================= COMANDOS ================= -->
+<section id="comandos">
+  <div class="cab"><div class="eyebrow">Referência</div><h2>Comandos do laboratório</h2></div>
+  <p>Tudo fica em <code>~/Developer/solus-frete-obs</code>, branch <code>lab/observabilidade</code>.</p>
+<pre><code>colima start                                                   # liga o Docker
+cd ~/Developer/solus-frete-obs
+docker compose -f observabilidade/docker-compose.yml up -d --build
+./observabilidade/importar-dashboard.sh                        # (re)importa os dashboards
+./observabilidade/gerar-trafego.sh 30                          # gera dados
+
+# Grafana: http://localhost:3000  (admin / admin)
+# API:     http://localhost:3333/health
+
+docker compose -f observabilidade/docker-compose.yml down      # para (mantém o banco)
+docker compose -f observabilidade/docker-compose.yml down -v   # para e apaga o banco
+colima stop                                                    # libera a memória do Mac</code></pre>
+</section>
+</main>
