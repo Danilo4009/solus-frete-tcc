@@ -6,6 +6,7 @@ const { erroHttp, rota } = require('../http');
 const { montarCotacao, respostaCotacao } = require('../ofertas');
 const { validarCarga, verificarCompatibilidade } = require('../compatibilidade');
 
+const { registrarPedido, registrarRecusa } = require('../metricas');
 const router = express.Router();
 router.use(autenticar);
 
@@ -231,10 +232,12 @@ router.post('/', rota(async (req, res) => {
 
   // --- carga: campos validos e compativel com o veiculo (RN02) ---
   const errosCarga = validarCarga(carga);
+  if (errosCarga.length) registrarRecusa('carga_invalida');
   if (errosCarga.length) throw erroHttp(400, errosCarga[0]);
 
   const compat = verificarCompatibilidade(carga, categoria);
   if (!compat.compativel) {
+    registrarRecusa('carga_incompativel');
     return res.status(422).json({
       erro: 'Carga incompatível com o veículo escolhido',
       motivo: compat.motivo,
@@ -322,6 +325,7 @@ router.post('/', rota(async (req, res) => {
     return id;
   });
 
+  registrarPedido({ categoria: categoria.nome, parceiroTipo, valor: valorTotal });
   res.status(201).json(await carregarPedido(pedidoId));
 }));
 

@@ -10,7 +10,7 @@ Plano completo: https://claude.ai/artifact/NbF8fpSb1bTaL5sAyg85bL
 | Dia | Tema | Material |
 |-----|------|----------|
 | 1 | Preparação do ambiente | [estudo/dia-01-ambiente.md](estudo/dia-01-ambiente.md) |
-| 2 | Métricas | — |
+| 2 | Métricas | [estudo/dia-02-metricas.md](estudo/dia-02-metricas.md) |
 | 3 | Logs | — |
 | 4 | Traces | — |
 | 5 | Alertas e SLO | — |

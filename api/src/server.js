@@ -1,4 +1,6 @@
 require('dotenv').config();
+// telemetria primeiro: precisa instrumentar o express antes dele ser carregado
+if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) require('./telemetria');
 const express = require('express');
 const cors = require('cors');
 const { pool } = require('./db');
