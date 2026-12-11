@@ -1,0 +1,31 @@
+# Laboratório de Observabilidade — Solus Frete
+
+Material de estudo: instrumentar a API do Solus Frete (Node/Express + MySQL) com
+métricas, logs e traces e visualizar tudo no Grafana.
+
+Plano completo: https://claude.ai/artifact/NbF8fpSb1bTaL5sAyg85bL
+
+## Diário de estudo
+
+| Dia | Tema | Material |
+|-----|------|----------|
+| 1 | Preparação do ambiente | [estudo/dia-01-ambiente.md](estudo/dia-01-ambiente.md) |
+| 2 | Métricas | — |
+| 3 | Logs | — |
+| 4 | Traces | — |
+| 5 | Alertas e SLO | — |
+| 6 | Carga e incidentes | — |
+| 7 | Produção (Grafana Cloud) | — |
+
+## Subir e parar
+
+```bash
+colima start                                              # liga o Docker
+cd ~/Developer/solus-frete-obs
+docker compose -f observabilidade/docker-compose.yml up -d --build
+# Grafana: http://localhost:3000  (admin / admin)
+# API:     http://localhost:3333/health
+docker compose -f observabilidade/docker-compose.yml down # para (mantém o banco)
+docker compose -f observabilidade/docker-compose.yml down -v # para e apaga o banco
+colima stop                                               # libera memória do Mac
+```
