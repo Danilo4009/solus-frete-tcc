@@ -336,7 +336,7 @@ req.log.warn({ evento: 'pedido_recusado', motivo: 'carga_incompativel',
 Error: getaddrinfo ENOTFOUND mysql
     at /app/src/routes/catalogo.js:9:26</code></pre>
     <p>O Express 4 não captura erros de funções <code>async</code>. Só as rotas envolvidas pelo <code>rota()</code> repassavam o erro para o tratador; as outras 24 deixavam uma promise rejeitada sem dono, e o Node encerra o processo nesse caso. Depois da correção, com o banco fora a API responde 500, registra um log de erro com trace_id e volta sozinha quando o banco retorna.</p>
-    <p class="nota">Esse bug também existe na <code>main</code>, ou seja, na API do Railway. Com o Serverless ligado, a API pode acordar antes do MySQL e cair na primeira requisição.</p>
+    <p class="nota">O bug também existia na <code>main</code>, ou seja, na API do Railway: com o Serverless ligado, a API podia acordar antes do MySQL e cair na primeira requisição. Corrigido na <code>main</code> (commit d3626d2) e publicado no Railway. Logo depois do deploy, o MySQL ainda acordava: a API respondeu 500 em vez de cair e, segundos depois, voltou a responder 200 sozinha.</p>
   </div>
 
   <div class="bloco">
