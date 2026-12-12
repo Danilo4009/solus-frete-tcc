@@ -3,10 +3,12 @@ const bcrypt = require('bcryptjs');
 const { query, one, transacao } = require('../db');
 const { gerarToken } = require('../auth');
 
+const { rota } = require('../http');
+
 const router = express.Router();
 
 // POST /auth/login
-router.post('/login', async (req, res) => {
+router.post('/login', rota(async (req, res) => {
   const { telefone, senha } = req.body || {};
   if (!telefone || !senha) return res.status(400).json({ erro: 'Informe telefone e senha' });
 
@@ -22,10 +24,10 @@ router.post('/login', async (req, res) => {
 
   delete usuario.senha_hash;
   res.json({ token: gerarToken(usuario), usuario });
-});
+}));
 
 // POST /auth/registro/cliente
-router.post('/registro/cliente', async (req, res) => {
+router.post('/registro/cliente', rota(async (req, res) => {
   const { nome, sobrenome, telefone, email, senha, setor } = req.body || {};
   if (!nome || !telefone || !senha) {
     return res.status(400).json({ erro: 'Nome, telefone e senha são obrigatórios' });
@@ -46,10 +48,10 @@ router.post('/registro/cliente', async (req, res) => {
   });
 
   res.status(201).json({ token: gerarToken(usuario), usuario });
-});
+}));
 
 // POST /auth/registro/motorista
-router.post('/registro/motorista', async (req, res) => {
+router.post('/registro/motorista', rota(async (req, res) => {
   const {
     nome, sobrenome, telefone, email, senha,
     cpf, cnhNumero, cnhCategoria, cnhValidade,
@@ -103,10 +105,10 @@ router.post('/registro/motorista', async (req, res) => {
     situacao: 'pendente',
     mensagem: 'Cadastro enviado para homologação da operação Solus.',
   });
-});
+}));
 
 // POST /auth/registro/transportadora
-router.post('/registro/transportadora', async (req, res) => {
+router.post('/registro/transportadora', rota(async (req, res) => {
   const {
     cnpj, razaoSocial, nomeFantasia, registroAntt,
     cidade, uf, telefoneEmpresa, emailEmpresa,
@@ -148,6 +150,6 @@ router.post('/registro/transportadora', async (req, res) => {
     situacao: 'pendente',
     mensagem: 'Transportadora enviada para homologação. Você poderá cadastrar a frota após a aprovação.',
   });
-});
+}));
 
 module.exports = router;

@@ -146,7 +146,7 @@ function localizarEscolhido(resultado, parceiroTipo, parceiroId) {
 }
 
 // GET /pedidos?situacao=em_andamento|concluido|cancelado&q=
-router.get('/', async (req, res) => {
+router.get('/', rota(async (req, res) => {
   const { situacao = 'em_andamento', q } = req.query;
   const params = [req.usuario.id];
   let filtro;
@@ -181,7 +181,7 @@ router.get('/', async (req, res) => {
     params
   );
   res.json(rows);
-});
+}));
 
 // GET /pedidos/:id
 router.get('/:id', rota(async (req, res) => {
@@ -419,7 +419,7 @@ router.post('/:id/avancar', rota(async (req, res) => {
 }));
 
 // POST /pedidos/:id/cancelar  (RN06)
-router.post('/:id/cancelar', async (req, res) => {
+router.post('/:id/cancelar', rota(async (req, res) => {
   const pedido = await one('SELECT * FROM pedido WHERE id = ?', [req.params.id]);
   if (!pedido) return res.status(404).json({ erro: 'Pedido não encontrado' });
   if (['em_transito', 'entregue', 'concluido'].includes(pedido.situacao)) {
@@ -440,10 +440,10 @@ router.post('/:id/cancelar', async (req, res) => {
   });
 
   res.json({ ok: true, taxaCancelamento: taxa });
-});
+}));
 
 // POST /pedidos/:id/avaliar  (RF60, RF39)
-router.post('/:id/avaliar', async (req, res) => {
+router.post('/:id/avaliar', rota(async (req, res) => {
   const { nota, comentario, favoritar } = req.body || {};
   if (!nota || nota < 1 || nota > 5) return res.status(400).json({ erro: 'Nota deve ser de 1 a 5' });
 
@@ -482,6 +482,6 @@ router.post('/:id/avaliar', async (req, res) => {
   });
 
   res.json({ ok: true, favoritado: !!favoritar && !!pedido.motorista_id });
-});
+}));
 
 module.exports = router;

@@ -2,11 +2,13 @@ const express = require('express');
 const { query, one } = require('../db');
 const { autenticar } = require('../auth');
 
+const { rota } = require('../http');
+
 const router = express.Router();
 router.use(autenticar);
 
 // GET /perfil
-router.get('/', async (req, res) => {
+router.get('/', rota(async (req, res) => {
   const usuario = await one(
     `SELECT id, tipo, nome, sobrenome, telefone, telefone_verificado, email, foto_url, setor_atuacao, criado_em
        FROM usuario WHERE id = ?`, [req.usuario.id]);
@@ -15,19 +17,19 @@ router.get('/', async (req, res) => {
        FROM empresa_usuario eu JOIN empresa e ON e.id = eu.empresa_id
       WHERE eu.usuario_id = ? LIMIT 1`, [req.usuario.id]);
   res.json({ ...usuario, empresa });
-});
+}));
 
 // PUT /perfil
-router.put('/', async (req, res) => {
+router.put('/', rota(async (req, res) => {
   const { nome, sobrenome, email, setor } = req.body || {};
   await query(
     'UPDATE usuario SET nome = COALESCE(?,nome), sobrenome = ?, email = ?, setor_atuacao = ? WHERE id = ?',
     [nome || null, sobrenome || null, email || null, setor || null, req.usuario.id]);
   res.json({ ok: true });
-});
+}));
 
 // GET /perfil/carteira
-router.get('/carteira', async (req, res) => {
+router.get('/carteira', rota(async (req, res) => {
   let carteira = await one('SELECT * FROM carteira WHERE usuario_id = ?', [req.usuario.id]);
   if (!carteira) {
     await query('INSERT INTO carteira (usuario_id, saldo) VALUES (?, 0)', [req.usuario.id]);
@@ -40,10 +42,10 @@ router.get('/carteira', async (req, res) => {
     `SELECT codigo, descricao, tipo_desconto, valor, valor_minimo_pedido, valido_ate
        FROM cupom WHERE ativo = 1 AND (valido_ate IS NULL OR valido_ate >= CURDATE())`);
   res.json({ saldo: Number(carteira.saldo), transacoes, cupons });
-});
+}));
 
 // POST /perfil/carteira/recarga
-router.post('/carteira/recarga', async (req, res) => {
+router.post('/carteira/recarga', rota(async (req, res) => {
   const valor = Number(req.body?.valor || 0);
   if (valor <= 0) return res.status(400).json({ erro: 'Valor inválido' });
   const carteira = await one('SELECT * FROM carteira WHERE usuario_id = ?', [req.usuario.id]);
@@ -53,10 +55,10 @@ router.post('/carteira/recarga', async (req, res) => {
     'INSERT INTO transacao_carteira (carteira_id, tipo, valor, descricao) VALUES (?,"recarga",?,?)',
     [carteira.id, valor, `Recarga de R$ ${valor.toFixed(2)}`]);
   res.json({ ok: true, saldo: Number(carteira.saldo) + valor });
-});
+}));
 
 // GET /perfil/favoritos
-router.get('/favoritos', async (req, res) => {
+router.get('/favoritos', rota(async (req, res) => {
   const rows = await query(
     `SELECT m.id AS motorista_id, u.nome, u.sobrenome, u.telefone, m.avaliacao_media, m.total_corridas,
             m.disponivel, f.origem, f.criado_em,
@@ -71,10 +73,10 @@ router.get('/favoritos', async (req, res) => {
       ORDER BY m.avaliacao_media DESC`,
     [req.usuario.id]);
   res.json(rows);
-});
+}));
 
 // POST /perfil/favoritos/convite  (RF38)
-router.post('/favoritos/convite', async (req, res) => {
+router.post('/favoritos/convite', rota(async (req, res) => {
   const { telefone, nome } = req.body || {};
   if (!telefone) return res.status(400).json({ erro: 'Informe o telefone do motorista' });
   const tel = String(telefone).replace(/\D/g, '');
@@ -96,17 +98,17 @@ router.post('/favoritos/convite', async (req, res) => {
     vinculado: false,
     mensagem: 'Convite enviado por SMS. Assim que ele concluir o cadastro e for homologado, entra nos seus favoritos.',
   });
-});
+}));
 
 // DELETE /perfil/favoritos/:motoristaId
-router.delete('/favoritos/:motoristaId', async (req, res) => {
+router.delete('/favoritos/:motoristaId', rota(async (req, res) => {
   await query('DELETE FROM motorista_favorito WHERE cliente_id = ? AND motorista_id = ?',
     [req.usuario.id, req.params.motoristaId]);
   res.status(204).end();
-});
+}));
 
 // GET /perfil/notificacoes
-router.get('/notificacoes', async (req, res) => {
+router.get('/notificacoes', rota(async (req, res) => {
   const rows = await query(
     `SELECT id, categoria, titulo, mensagem, pedido_id, lida, criada_em
        FROM notificacao WHERE usuario_id = ? ORDER BY criada_em DESC LIMIT 50`,
@@ -116,13 +118,13 @@ router.get('/notificacoes', async (req, res) => {
     promocionais: rows.filter((r) => r.categoria === 'promocional'),
     naoLidas: rows.filter((r) => !r.lida).length,
   });
-});
+}));
 
 // PATCH /perfil/notificacoes/:id/lida
-router.patch('/notificacoes/:id/lida', async (req, res) => {
+router.patch('/notificacoes/:id/lida', rota(async (req, res) => {
   await query('UPDATE notificacao SET lida = 1 WHERE id = ? AND usuario_id = ?',
     [req.params.id, req.usuario.id]);
   res.json({ ok: true });
-});
+}));
 
 module.exports = router;

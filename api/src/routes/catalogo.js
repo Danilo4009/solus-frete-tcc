@@ -1,10 +1,12 @@
 const express = require('express');
 const { query } = require('../db');
 
+const { rota } = require('../http');
+
 const router = express.Router();
 
 // GET /catalogo/veiculos?cidade=Sao Paulo
-router.get('/veiculos', async (req, res) => {
+router.get('/veiculos', rota(async (req, res) => {
   const cidade = req.query.cidade || 'Sao Paulo';
   const veiculos = await query(
     `SELECT c.id, c.codigo, c.nome, c.descricao, c.comprimento_m, c.largura_m, c.altura_m,
@@ -35,19 +37,19 @@ router.get('/veiculos', async (req, res) => {
         .map(({ categoria_id, ...s }) => s),
     }))
   );
-});
+}));
 
 // GET /catalogo/cidades
-router.get('/cidades', async (_req, res) => {
+router.get('/cidades', rota(async (_req, res) => {
   const rows = await query(
     'SELECT DISTINCT cidade, uf FROM tabela_preco WHERE ativo = 1 ORDER BY cidade'
   );
   res.json(rows);
-});
+}));
 
 // GET /catalogo/servicos
-router.get('/servicos', async (_req, res) => {
+router.get('/servicos', rota(async (_req, res) => {
   res.json(await query('SELECT id, codigo, nome, descricao, preco FROM servico_adicional WHERE ativo = 1'));
-});
+}));
 
 module.exports = router;
