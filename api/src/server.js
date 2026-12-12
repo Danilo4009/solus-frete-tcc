@@ -3,16 +3,28 @@ require('dotenv').config();
 if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) require('./telemetria');
 const express = require('express');
 const cors = require('cors');
+const pinoHttp = require('pino-http');
 const { pool } = require('./db');
+const logger = require('./logger');
 
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
 
-app.use((req, _res, next) => {
-  console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl}`);
-  next();
-});
+// Um log por requisicao, ao terminar: metodo, url, status e tempo (responseTime em ms).
+// O nivel segue o status: 5xx = error, 4xx = warn, resto = info. /health nao gera log.
+app.use(pinoHttp({
+  logger,
+  autoLogging: { ignore: (req) => req.url === '/health' },
+  customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? 'error'
+    : res.statusCode >= 400 ? 'warn' : 'info'),
+  customSuccessMessage: (req, res) => `${req.method} ${req.originalUrl} ${res.statusCode}`,
+  customErrorMessage: (req, res) => `${req.method} ${req.originalUrl} ${res.statusCode}`,
+  serializers: {
+    req: (req) => ({ method: req.method, url: req.url }),
+    res: (res) => ({ statusCode: res.statusCode }),
+  },
+}));
 
 app.get('/health', async (_req, res) => {
   try {
@@ -34,11 +46,11 @@ app.use('/perfil',    require('./routes/perfil'));
 
 app.use((_req, res) => res.status(404).json({ erro: 'Rota não encontrada' }));
 
-app.use((erro, _req, res, _next) => {
+app.use((erro, req, res, _next) => {
   if (erro.status) return res.status(erro.status).json({ erro: erro.message });
-  console.error(erro);
+  req.log.error({ err: erro }, 'Erro nao tratado');
   res.status(500).json({ erro: 'Erro interno', detalhe: erro.message });
 });
 
 const porta = Number(process.env.PORT || 3333);
-app.listen(porta, () => console.log(`Solus Frete API ouvindo em http://localhost:${porta}`));
+app.listen(porta, () => logger.info({ porta }, 'Solus Frete API no ar'));
