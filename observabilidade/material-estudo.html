@@ -49,7 +49,7 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
   <a href="#plano">Plano</a>
   <a href="#dia-1">Dia 1 · Ambiente</a>
   <a href="#dia-2">Dia 2 · Métricas</a>
-  <a class="off" href="#dia-3">Dia 3 · Logs</a>
+  <a href="#dia-3">Dia 3 · Logs</a>
   <a class="off" href="#dia-4">Dia 4 · Traces</a>
   <a class="off" href="#dia-5">Dia 5 · Alertas</a>
   <a class="off" href="#dia-6">Dia 6 · Carga</a>
@@ -58,7 +58,7 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
 
 <main>
 <header>
-  <div class="eyebrow">Material de estudo · atualizado em 11/12/2026</div>
+  <div class="eyebrow">Material de estudo · atualizado em 11/12/2026 · Dia 3</div>
   <h1>Laboratório de Observabilidade Solus Frete</h1>
   <p class="lead">Instrumentar a API do Solus Frete (Node/Express + MySQL) com métricas, logs e traces, visualizar tudo no Grafana e treinar o diagnóstico de problemas reais.</p>
 </header>
@@ -70,8 +70,8 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
   <div class="fases">
     <div class="fase feito"><span class="dia">Dia 1 <span class="estado">feito</span></span><b>Ambiente do laboratório</b><span>Docker via Colima, MySQL, API e Grafana LGTM num único compose.</span></div>
     <div class="fase feito"><span class="dia">Dia 2 <span class="estado">feito</span></span><b>Métricas</b><span>OpenTelemetry na API, métricas de negócio e dashboard RED.</span></div>
-    <div class="fase agora"><span class="dia">Dia 3 <span class="estado">próximo</span></span><b>Logs</b><span>Logs em JSON (pino) com <code>trace_id</code>, enviados ao Loki; consultas LogQL.</span></div>
-    <div class="fase"><span class="dia">Dia 4</span><b>Traces</b><span>Caminho de um <code>POST /pedidos</code>: rota → preço → MySQL, no Tempo.</span></div>
+    <div class="fase feito"><span class="dia">Dia 3 <span class="estado">feito</span></span><b>Logs</b><span>Logs em JSON (pino) com <code>trace_id</code> no Loki, e um bug real corrigido.</span></div>
+    <div class="fase agora"><span class="dia">Dia 4 <span class="estado">próximo</span></span><b>Traces</b><span>Caminho de um <code>POST /pedidos</code>: rota → preço → MySQL, no Tempo.</span></div>
     <div class="fase"><span class="dia">Dia 5</span><b>Alertas e SLO</b><span>99% sem erro, p95 &lt; 500 ms; alertas com runbook.</span></div>
     <div class="fase"><span class="dia">Dia 6</span><b>Carga e incidentes</b><span>k6 simulando clientes, falhas injetadas e relatório de 3 incidentes.</span></div>
     <div class="fase"><span class="dia">Dia 7 · opcional</span><b>Produção</b><span>API do Railway enviando dados ao Grafana Cloud gratuito.</span></div>
@@ -276,6 +276,108 @@ sum by (categoria) (increase(solus_pedidos_criados_total[$__range]))</code></pre
       <li>Monte um painel de <b>taxa de conversão</b>: pedidos criados ÷ cotações.</li>
       <li>Pare o MySQL e rode o gerador. O que muda no painel de status? E no de erro 5xx?</li>
       <li><code>solus_cotacoes_total</code> usa a categoria como id e <code>solus_pedidos_criados_total</code> usa o nome. Qual é melhor para um dashboard? Padronize.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ================= DIA 3 ================= -->
+<section id="dia-3">
+  <div class="cab"><div class="eyebrow">Dia 3</div><h2>Logs</h2><span class="meta">commit 1359202</span></div>
+  <p>Objetivo: trocar os <code>console.log</code> por logs estruturados em JSON, enviá-los ao Loki e ligar cada log ao trace da requisição.</p>
+
+  <div class="bloco">
+    <h3>Em uma frase</h3>
+    <p>As métricas dizem <i>quanto</i>; os logs dizem <i>o quê</i>. Agora cada acontecimento importante (login, pedido criado, pedido recusado, erro) vira uma linha JSON pesquisável no Loki, com um <code>trace_id</code> que leva ao caminho completo da requisição.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Conceitos</h3>
+    <h4>Log estruturado</h4>
+    <p>Em vez de uma frase solta, cada linha é um JSON com campos. Dá para filtrar e contar por campo.</p>
+<pre><code>// antes
+2026-12-11T14:05:01Z POST /auth/login
+
+// depois
+{"level":40,"servico":"solus-frete-api","req":{"method":"POST","url":"/auth/login"},
+ "trace_id":"1c480f71a63c...","evento":"login_falhou","motivo":"senha_incorreta",
+ "usuarioId":1,"msg":"Login falhou"}</code></pre>
+    <h4>Níveis</h4>
+    <p>No pino: 30 = info, 40 = warn, 50 = error. A regra usada: resposta 5xx gera <b>error</b>, 4xx gera <b>warn</b>, o resto é <b>info</b>.</p>
+    <h4>Correlação</h4>
+    <p>O <code>trace_id</code> é o mesmo identificador que o trace da requisição recebe no Tempo. É ele que permite pular de um log de erro direto para o caminho da requisição que falhou.</p>
+    <h4>Labels e metadados no Loki</h4>
+    <p>O Loki indexa só os <b>labels</b> (aqui, apenas <code>service_name</code>). Campos como <code>evento</code>, <code>motivo</code> e <code>trace_id</code> ficam como <i>structured metadata</i>: filtráveis, mas fora do índice. Pôr <code>pedidoId</code> como label criaria um stream por pedido e derrubaria o desempenho, a mesma lição de cardinalidade do Dia 2.</p>
+    <h4>Dados sensíveis</h4>
+    <p>Logs costumam ir para lugares com mais acesso que o banco. O <code>redact</code> do pino troca senha, token, telefone e o cabeçalho Authorization por <code>[removido]</code>.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>O que mudou no código</h3>
+    <div class="tbl"><table>
+      <tr><th>Arquivo</th><th>Mudança</th></tr>
+      <tr><td><code>api/src/logger.js</code></td><td>Logger pino em JSON, com <code>redact</code> de dados sensíveis.</td></tr>
+      <tr><td><code>api/src/server.js</code></td><td><code>pino-http</code>: um log por requisição (método, URL, status, tempo). Erros 500 são logados com a pilha.</td></tr>
+      <tr><td><code>api/src/telemetria.js</code></td><td>Traces ligados, <code>PinoInstrumentation</code> (injeta o trace_id e envia cada log) e exportador OTLP de logs.</td></tr>
+      <tr><td><code>routes/auth.js</code></td><td>Eventos <code>login_ok</code> e <code>login_falhou</code>, com o motivo.</td></tr>
+      <tr><td><code>routes/pedidos.js</code></td><td>Eventos <code>pedido_criado</code> e <code>pedido_recusado</code>.</td></tr>
+      <tr><td><code>routes/*.js</code></td><td>Correção de bug: 24 rotas passaram a usar <code>rota()</code> (veja abaixo).</td></tr>
+    </table></div>
+<pre><code>// um evento de negócio: campos primeiro, mensagem depois
+req.log.warn({ evento: 'pedido_recusado', motivo: 'carga_incompativel',
+  categoria: 'Carro', pesoKg: 9000, capacidadeKg: 200 }, 'Pedido recusado');</code></pre>
+    <p class="nota">Pegadinha: na versão 0.223 do SDK, <code>BatchLogRecordProcessor</code> recebe <code>{ exporter }</code> e não mais o exportador direto. Do jeito antigo, os logs simplesmente não saíam, sem erro no console. Só apareceu ligando <code>OTEL_LOG_LEVEL=debug</code>.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>O bug que a observabilidade revelou</h3>
+    <p>Para ver logs de erro, derrubei o MySQL de propósito. Em vez de responder com erro, <b>a API inteira caiu</b>:</p>
+<pre><code>node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+Error: getaddrinfo ENOTFOUND mysql
+    at /app/src/routes/catalogo.js:9:26</code></pre>
+    <p>O Express 4 não captura erros de funções <code>async</code>. Só as rotas envolvidas pelo <code>rota()</code> repassavam o erro para o tratador; as outras 24 deixavam uma promise rejeitada sem dono, e o Node encerra o processo nesse caso. Depois da correção, com o banco fora a API responde 500, registra um log de erro com trace_id e volta sozinha quando o banco retorna.</p>
+    <p class="nota">Esse bug também existe na <code>main</code>, ou seja, na API do Railway. Com o Serverless ligado, a API pode acordar antes do MySQL e cair na primeira requisição.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>LogQL usada</h3>
+<pre><code># todos os logs da API
+{service_name="solus-frete-api"}
+
+# linhas que contêm um texto
+{service_name="solus-frete-api"} |= "Login falhou"
+
+# só avisos e erros
+{service_name="solus-frete-api"} | detected_level=~"warn|error"
+
+# contar eventos de negócio por tipo
+sum by (evento) (count_over_time({service_name="solus-frete-api"} | evento != "" [$__auto]))
+
+# recusas por motivo no período
+sum by (motivo) (count_over_time({service_name="solus-frete-api"} | evento="pedido_recusado" [$__range]))
+
+# valor médio a partir do log (unwrap transforma o campo em número)
+avg by (categoria) (avg_over_time({service_name="solus-frete-api"} | evento="pedido_criado" | unwrap valorTotal [10m]))</code></pre>
+    <ul>
+      <li><code>{...}</code> é o <b>seletor de stream</b> (labels). Toda consulta começa por ele.</li>
+      <li><code>|=</code> filtra por texto; <code>| campo="valor"</code> filtra por campo.</li>
+      <li><code>count_over_time</code> transforma linhas de log em números, para desenhar gráficos.</li>
+      <li>Sem <code>sum by</code>/<code>avg by</code>, cada combinação de metadados vira uma série (no <code>unwrap</code>, uma por pedido). Agregue sempre.</li>
+    </ul>
+  </div>
+
+  <div class="bloco">
+    <h3>O dashboard</h3>
+    <p>Nova linha <b>Logs</b> no mesmo dashboard: logs por nível, eventos de negócio, recusas por motivo e um painel de avisos e erros. Ao abrir uma linha desse painel, o <code>trace_id</code> vira um link para o trace no Tempo, que é o assunto do Dia 4.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Exercícios</h3>
+    <ol>
+      <li>No Explore (fonte Loki), filtre <code>evento="login_falhou"</code> e conte por <code>motivo</code>.</li>
+      <li>Derrube o MySQL (<code>docker compose ... stop mysql</code>), gere tráfego e ache o primeiro log de erro. Clique no trace_id.</li>
+      <li>Compare o painel “Pedidos recusados por motivo” (métrica) com “Recusas por motivo (logs)”. Quando vale usar cada um?</li>
+      <li>Por que <code>pedidoId</code> deve ficar como metadado e não como label?</li>
     </ol>
   </div>
 </section>
