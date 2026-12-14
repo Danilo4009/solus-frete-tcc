@@ -32,7 +32,7 @@ Cada incidente vira um relatório: linha do tempo, impacto, causa, evidência e 
 - **Correção:** INSERT com código provisório único e `UPDATE` para `SF-` + id logo depois.
 - **Verificação:** mesmo teste: 0% de falhas, 2067 pedidos, p95 do pedido 25 ms. Todos os pedidos novos com código = id.
 - **A API aguentou** ~160 req/s com p95 da cotação ≤ 30 ms e CPU da API ~50%; o pool chegou a 10/10 em um instante.
-- **Este bug também existe na `main` (Railway).**
+- **Também corrigido na `main` (commit fdfc953) e publicado no Railway em 14/12/2026.**
 
 ## Incidente 2 — Falha intermitente diluída
 - **Injeção:** `LAB_ERRO_PCT=20` com 40 VUs.

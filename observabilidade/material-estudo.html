@@ -647,7 +647,7 @@ k6 run -e PICO=300 -e DURACAO=1m observabilidade/k6/fluxo-pedido.js</code></pre>
       <tr><td><b>Correção</b></td><td>O INSERT usa um código provisório único e, logo depois, um UPDATE grava <code>SF-</code> + o id que o MySQL atribuiu, que é único por definição.</td></tr>
       <tr><td><b>Verificação</b></td><td>Mesmo teste: 0% de falhas, 2067 pedidos, p95 do pedido de 170 ms para 25 ms. Todos os pedidos novos têm código igual ao id.</td></tr>
     </table></div>
-    <p class="nota">O esquema antigo tinha um segundo defeito: cada transação desfeita consumia um id, e o código deixava de corresponder ao id. 190 pedidos antigos do laboratório ficaram assim. Este bug também existe na <code>main</code>, ou seja, no Railway.</p>
+    <p class="nota">O esquema antigo tinha um segundo defeito: cada transação desfeita consumia um id, e o código deixava de corresponder ao id. 190 pedidos antigos do laboratório ficaram assim. O bug também existia na <code>main</code>: corrigido lá (commit fdfc953) e publicado no Railway em 14/12/2026.</p>
     <p>Fora o bug, a API aguentou bem: cerca de 160 req/s com p95 da cotação até 30 ms, CPU da API perto de 50% e o pool de conexões batendo 10 de 10 só por um instante.</p>
   </div>
 
