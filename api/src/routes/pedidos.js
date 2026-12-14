@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const { query, one, transacao } = require('../db');
 const { autenticar } = require('../auth');
@@ -254,8 +255,11 @@ router.post('/', rota(async (req, res) => {
   const { valorFrete, valorAdicionais, desconto, total: valorTotal } = escolhido;
 
   const pedidoId = await transacao(async (conn) => {
-    const [seq] = await conn.execute('SELECT COALESCE(MAX(id),0)+1 AS proximo FROM pedido');
-    const codigo = 'SF-' + String(seq[0].proximo).padStart(6, '0');
+    // O codigo publico (SF-000123) sai do id que o MySQL atribui no INSERT, unico por definicao.
+    // Antes era MAX(id)+1 lido antes do INSERT: dois pedidos simultaneos liam o mesmo valor e
+    // o segundo falhava na chave unica. O INSERT usa um codigo provisorio unico (cabe no
+    // VARCHAR(20)) e o UPDATE logo abaixo o troca pelo definitivo.
+    let codigo = 'TMP-' + crypto.randomBytes(8).toString('hex');
 
     const [p] = await conn.execute(
       `INSERT INTO pedido (codigo, cliente_id, empresa_id, categoria_id, nivel_servico, tipo_retirada,
@@ -276,6 +280,8 @@ router.post('/', rota(async (req, res) => {
        escolhido.veiculoId]
     );
     const id = p.insertId;
+    codigo = 'SF-' + String(id).padStart(6, '0');
+    await conn.execute('UPDATE pedido SET codigo = ? WHERE id = ?', [codigo, id]);
 
     let sequencia = 1;
     for (const parada of paradas) {
