@@ -16,13 +16,16 @@ router.post('/login', rota(async (req, res) => {
     'SELECT id, tipo, nome, sobrenome, telefone, email, senha_hash, situacao FROM usuario WHERE telefone = ?',
     [String(telefone).replace(/\D/g, '')]
   );
+  if (!usuario) req.log.warn({ evento: 'login_falhou', motivo: 'usuario_nao_encontrado' }, 'Login falhou');
   if (!usuario) return res.status(401).json({ erro: 'Usuário não encontrado' });
   if (usuario.situacao !== 'ativo') return res.status(403).json({ erro: 'Conta inativa' });
 
   const ok = usuario.senha_hash ? await bcrypt.compare(senha, usuario.senha_hash) : false;
+  if (!ok) req.log.warn({ evento: 'login_falhou', motivo: 'senha_incorreta', usuarioId: usuario.id }, 'Login falhou');
   if (!ok) return res.status(401).json({ erro: 'Senha incorreta' });
 
   delete usuario.senha_hash;
+  req.log.info({ evento: 'login_ok', usuarioId: usuario.id, tipo: usuario.tipo }, 'Login realizado');
   res.json({ token: gerarToken(usuario), usuario });
 }));
 

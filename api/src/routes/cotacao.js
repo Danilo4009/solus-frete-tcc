@@ -2,6 +2,7 @@ const express = require('express');
 const { autenticarOpcional } = require('../auth');
 const { rota } = require('../http');
 const { montarCotacao, respostaCotacao } = require('../ofertas');
+const { registrarCotacao } = require('../metricas');
 
 const router = express.Router();
 router.use(autenticarOpcional);
@@ -14,6 +15,7 @@ router.post('/', rota(async (req, res) => {
   const resultado = await montarCotacao({
     cidade, categoriaId, paradas, servicos, horas, cupom, clienteId: req.usuario?.id,
   });
+  registrarCotacao({ cidade, categoria: categoriaId, ofertas: resultado.ofertas.length });
   res.json(respostaCotacao(resultado));
 }));
 

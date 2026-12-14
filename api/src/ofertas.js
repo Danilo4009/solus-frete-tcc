@@ -196,7 +196,9 @@ async function montarCotacao({
     },
     motoristas,
     transportadoras,
-    ofertas: selecionar(motoristas, transportadoras),
+    ofertas: require('./rastreamento').emSpan('cotacao.selecionar_ofertas',
+      { 'solus.motoristas': motoristas.length, 'solus.transportadoras': transportadoras.length },
+      () => selecionar(motoristas, transportadoras)),
   };
 }
 
@@ -224,4 +226,19 @@ function respostaCotacao({ contexto, ofertas }) {
   };
 }
 
-module.exports = { montarCotacao, respostaCotacao, TOTAL_OFERTAS, VAGAS_MOTORISTAS };
+// Dia 4: a cotacao inteira vira um span "cotacao.montar"; as queries do mysql2 aparecem dentro dele.
+const { emSpan } = require('./rastreamento');
+function montarCotacaoRastreada(args) {
+  return emSpan('cotacao.montar', {
+    'solus.cidade': args.cidade || 'Sao Paulo',
+    'solus.categoria_id': Number(args.categoriaId) || 0,
+    'solus.paradas': (args.paradas || []).length,
+  }, async (span) => {
+    const r = await montarCotacao(args);
+    span.setAttribute('solus.ofertas', r.ofertas.length);
+    span.setAttribute('solus.distancia_km', r.contexto.distanciaKm);
+    return r;
+  });
+}
+
+module.exports = { montarCotacao: montarCotacaoRastreada, respostaCotacao, TOTAL_OFERTAS, VAGAS_MOTORISTAS };

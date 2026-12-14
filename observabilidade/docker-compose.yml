@@ -1,0 +1,56 @@
+# Laboratório de observabilidade do Solus Frete
+# Uso: docker compose -f observabilidade/docker-compose.yml up -d --build
+name: solus-obs
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    volumes:
+      - ../db/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ../db/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+      - mysql-dados:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build: ../api
+    environment:
+      PORT: 3333
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: ""
+      DB_NAME: solus_frete
+      JWT_SECRET: lab-observabilidade
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+      OTEL_SERVICE_NAME: solus-frete-api
+      # Dia 5: atraso artificial (ms) para testar alertas. Ex.: LAB_LATENCIA_MS=800 docker compose ... up -d api
+      LAB_LATENCIA_MS: ${LAB_LATENCIA_MS:-0}
+      # Dia 6: % de POST /pedidos que falham com 500. Ex.: LAB_ERRO_PCT=20
+      LAB_ERRO_PCT: ${LAB_ERRO_PCT:-0}
+    ports:
+      - "3333:3333"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # Dia 5: recebe as notificacoes de alerta do Grafana (webhook) e imprime o JSON no log.
+  # Ver: docker compose -f observabilidade/docker-compose.yml logs -f alertas
+  alertas:
+    image: mendhak/http-https-echo:39
+    environment:
+      HTTP_PORT: 8080
+      LOG_IGNORE_PATH: /ping
+
+  lgtm:
+    image: grafana/otel-lgtm:latest
+    ports:
+      - "3000:3000"   # Grafana
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+
+volumes:
+  mysql-dados:
