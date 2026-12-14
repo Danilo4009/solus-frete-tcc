@@ -1,4 +1,10 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Laboratório de Observabilidade Solus Frete</title>
+<meta name="claude:search" content="Material de estudo de observabilidade construído sobre a API do Solus Frete. O leitor acompanha, dia a dia, métricas, logs e traces com Grafana, Prometheus, Loki, Tempo e OpenTelemetry, com conceitos, código, consultas e exercícios. Página de leitura em coluna única com navegação por dia, parecida com um caderno de curso.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
 <style>
@@ -44,13 +50,16 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
 .cab{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:28px}
 .meta{font:13px var(--mono);color:var(--muted)}
 </style>
+</head>
+<body>
+
 
 <nav aria-label="Seções"><div>
   <a href="#plano">Plano</a>
   <a href="#dia-1">Dia 1 · Ambiente</a>
   <a href="#dia-2">Dia 2 · Métricas</a>
   <a href="#dia-3">Dia 3 · Logs</a>
-  <a class="off" href="#dia-4">Dia 4 · Traces</a>
+  <a href="#dia-4">Dia 4 · Traces</a>
   <a class="off" href="#dia-5">Dia 5 · Alertas</a>
   <a class="off" href="#dia-6">Dia 6 · Carga</a>
   <a href="#comandos">Comandos</a>
@@ -58,7 +67,7 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
 
 <main>
 <header>
-  <div class="eyebrow">Material de estudo · atualizado em 11/12/2026 · Dia 3</div>
+  <div class="eyebrow">Material de estudo · atualizado em 14/12/2026 · Dia 4</div>
   <h1>Laboratório de Observabilidade Solus Frete</h1>
   <p class="lead">Instrumentar a API do Solus Frete (Node/Express + MySQL) com métricas, logs e traces, visualizar tudo no Grafana e treinar o diagnóstico de problemas reais.</p>
 </header>
@@ -71,8 +80,8 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
     <div class="fase feito"><span class="dia">Dia 1 <span class="estado">feito</span></span><b>Ambiente do laboratório</b><span>Docker via Colima, MySQL, API e Grafana LGTM num único compose.</span></div>
     <div class="fase feito"><span class="dia">Dia 2 <span class="estado">feito</span></span><b>Métricas</b><span>OpenTelemetry na API, métricas de negócio e dashboard RED.</span></div>
     <div class="fase feito"><span class="dia">Dia 3 <span class="estado">feito</span></span><b>Logs</b><span>Logs em JSON (pino) com <code>trace_id</code> no Loki, e um bug real corrigido.</span></div>
-    <div class="fase agora"><span class="dia">Dia 4 <span class="estado">próximo</span></span><b>Traces</b><span>Caminho de um <code>POST /pedidos</code>: rota → preço → MySQL, no Tempo.</span></div>
-    <div class="fase"><span class="dia">Dia 5</span><b>Alertas e SLO</b><span>99% sem erro, p95 &lt; 500 ms; alertas com runbook.</span></div>
+    <div class="fase feito"><span class="dia">Dia 4 <span class="estado">feito</span></span><b>Traces</b><span>Caminho de um <code>POST /pedidos</code>: rota → preço → MySQL, no Tempo.</span></div>
+    <div class="fase agora"><span class="dia">Dia 5 <span class="estado">próximo</span></span><b>Alertas e SLO</b><span>99% sem erro, p95 &lt; 500 ms; alertas com runbook.</span></div>
     <div class="fase"><span class="dia">Dia 6</span><b>Carga e incidentes</b><span>k6 simulando clientes, falhas injetadas e relatório de 3 incidentes.</span></div>
     <div class="fase"><span class="dia">Dia 7 · opcional</span><b>Produção</b><span>API do Railway enviando dados ao Grafana Cloud gratuito.</span></div>
   </div>
@@ -382,6 +391,111 @@ avg by (categoria) (avg_over_time({service_name="solus-frete-api"} | evento="ped
   </div>
 </section>
 
+<!-- ================= DIA 4 ================= -->
+<section id="dia-4">
+  <div class="cab"><div class="eyebrow">Dia 4</div><h2>Traces</h2><span class="meta">commit 32f47a2</span></div>
+  <p>Objetivo: ver o caminho completo de uma requisição (rota → regras de negócio → cada query no MySQL), com o tempo de cada etapa, no Tempo.</p>
+
+  <div class="bloco">
+    <h3>Em uma frase</h3>
+    <p>As métricas dizem <i>quanto</i>, os logs dizem <i>o quê</i> e os traces dizem <i>onde</i>: agora dá para abrir um pedido e ver, numa cascata, quanto tempo ele passou em cada etapa e em cada query.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Conceitos</h3>
+    <div class="tbl"><table>
+      <tr><th>Termo</th><th>O que é</th></tr>
+      <tr><td><b>Trace</b></td><td>A história completa de uma requisição, identificada pelo <code>trace_id</code> (o mesmo que aparece nos logs do Dia 3).</td></tr>
+      <tr><td><b>Span</b></td><td>Uma etapa dentro do trace: o handler, uma query, um cálculo. Tem início, fim, atributos, status e um pai.</td></tr>
+      <tr><td><b>Cascata</b> (waterfall)</td><td>Os spans desenhados como árvore no tempo. Barras largas são onde o tempo foi gasto.</td></tr>
+      <tr><td><b>Contexto</b></td><td>O SDK guarda qual span está ativo (via AsyncLocalStorage). Tudo o que roda dentro dele vira filho, mesmo atravessando <code>await</code>.</td></tr>
+      <tr><td><b>Auto-instrumentação</b></td><td>http, express e mysql2 geram spans sozinhos.</td></tr>
+      <tr><td><b>Span manual</b></td><td>Marca uma etapa de negócio que a biblioteca não conhece, como <code>cotacao.montar</code>.</td></tr>
+      <tr><td><b>Status de erro</b></td><td><code>recordException</code> + <code>setStatus(ERROR)</code> fazem o span aparecer na busca <code>status=error</code>.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="bloco">
+    <h3>O que mudou no código</h3>
+    <div class="tbl"><table>
+      <tr><th>Arquivo</th><th>Mudança</th></tr>
+      <tr><td><code>api/src/telemetria.js</code></td><td><code>MySQL2Instrumentation</code>: um span por query, com o SQL em <code>db.query.text</code> (sem os valores dos parâmetros).</td></tr>
+      <tr><td><code>api/src/rastreamento.js</code></td><td>Função <code>emSpan(nome, atributos, fn)</code>: cria um span manual para código síncrono ou assíncrono e registra erros.</td></tr>
+      <tr><td><code>api/src/ofertas.js</code></td><td>Spans <code>cotacao.montar</code> (cidade, categoria, ofertas, distância) e <code>cotacao.selecionar_ofertas</code>.</td></tr>
+      <tr><td><code>api/src/routes/pedidos.js</code></td><td>Spans <code>pedido.verificar_compatibilidade</code> e <code>pedido.gravar</code> (a transação inteira).</td></tr>
+    </table></div>
+<pre><code>// um span manual com atributos de entrada e de resultado
+emSpan('cotacao.montar', { 'solus.cidade': 'Sao Paulo', 'solus.categoria_id': 2 }, async (span) =&gt; {
+  const r = await montarCotacao(args);
+  span.setAttribute('solus.ofertas', r.ofertas.length);
+  return r;
+});</code></pre>
+  </div>
+
+  <div class="bloco">
+    <h3>Um pedido de ponta a ponta</h3>
+    <p>Um <code>POST /pedidos</code> real, com 35 spans e cerca de 10 ms no total:</p>
+<pre>POST /pedidos                              9.9 ms
+  middleware - autenticar                  0.3 ms
+  request handler - /pedidos               8.8 ms
+    SELECT (categoria)                     0.5 ms
+    pedido.verificar_compatibilidade       0.03 ms
+    cotacao.montar                         1.8 ms
+      SELECT ×5 (preço, serviços, parceiros)
+      cotacao.selecionar_ofertas           0.01 ms
+    pedido.gravar                          4.4 ms
+      START, SELECT, INSERT ×8, COMMIT (1.7 ms)
+    SELECT ×5 (carregar o pedido criado)</pre>
+    <ul>
+      <li>Quase metade do tempo é a gravação, e o <b>COMMIT</b> é a operação mais cara: é quando o MySQL garante que os dados foram salvos em disco.</li>
+      <li>O servidor <b>refaz a cotação</b> ao criar o pedido. Isso é intencional: o preço nunca vem do app, que poderia ser adulterado.</li>
+      <li>A lógica de negócio em si (compatibilidade, seleção de ofertas) leva microssegundos. O custo está todo no banco.</li>
+    </ul>
+  </div>
+
+  <div class="bloco">
+    <h3>TraceQL usada</h3>
+<pre><code># requisições lentas
+{resource.service.name="solus-frete-api" &amp;&amp; kind=server &amp;&amp; duration &gt; 20ms}
+
+# requisições com erro
+{resource.service.name="solus-frete-api" &amp;&amp; status=error}
+
+# pedidos criados com sucesso
+{name="POST /pedidos" &amp;&amp; span.http.response.status_code=201}
+
+# busca por um atributo próprio
+{name="cotacao.montar" &amp;&amp; span.solus.categoria_id=2}</code></pre>
+    <ul>
+      <li><code>{ ... }</code> seleciona spans; <code>&amp;&amp;</code> junta condições no mesmo span.</li>
+      <li><code>resource.</code> são atributos do serviço; <code>span.</code> são atributos de cada span.</li>
+      <li><code>kind=server</code> pega só o span de entrada da requisição.</li>
+    </ul>
+  </div>
+
+  <div class="bloco">
+    <h3>O dashboard</h3>
+    <p>Nova linha <b>Traces</b>: requisições mais lentas (acima de 20 ms), requisições com erro e pedidos criados. O ID de cada linha abre a cascata no Tempo.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Teste de falha</h3>
+    <p>Com o MySQL parado, <code>GET /catalogo/veiculos</code> gerou um trace marcado com erro, com a exceção <code>getaddrinfo ENOTFOUND mysql</code> registrada no span do handler. Não aparece span de query, porque a conexão falhou antes de a query ser enviada.</p>
+    <p class="nota">Agora os três pilares se ligam: o painel de erro 5xx (métrica) mostra que algo quebrou, o log de erro (Loki) diz o quê, e o <code>trace_id</code> do log abre o trace (Tempo) que mostra onde.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Exercícios</h3>
+    <ol>
+      <li>Abra um <code>POST /pedidos</code> no Tempo e ache o span mais lento. Faz sentido?</li>
+      <li>Ache uma cotação da categoria Van usando só TraceQL.</li>
+      <li>Por que <code>cotacao.selecionar_ofertas</code> leva microssegundos e <code>cotacao.montar</code> leva milissegundos?</li>
+      <li>Crie um span manual em <code>aplicarCupom</code> e confira no Tempo.</li>
+      <li>Desafio: no painel de latência (métrica), como chegar direto a um trace lento? Pesquise “exemplars”.</li>
+    </ol>
+  </div>
+</section>
+
 <!-- ================= COMANDOS ================= -->
 <section id="comandos">
   <div class="cab"><div class="eyebrow">Referência</div><h2>Comandos do laboratório</h2></div>
@@ -400,3 +514,6 @@ docker compose -f observabilidade/docker-compose.yml down -v   # para e apaga o 
 colima stop                                                    # libera a memória do Mac</code></pre>
 </section>
 </main>
+
+</body>
+</html>
