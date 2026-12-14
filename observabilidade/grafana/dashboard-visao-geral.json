@@ -15,10 +15,268 @@
   "panels": [
     {
       "type": "row",
-      "title": "RED — saúde da API",
+      "title": "SLO e alertas",
       "gridPos": {
         "x": 0,
         "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Disponibilidade (meta 99%)",
+      "description": "Fração das requisições sem erro 5xx no período selecionado. SLO: 99%.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - (sum(increase(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[$__range])) / sum(increase(http_server_request_duration_seconds_count[$__range])) or vector(0))",
+          "instant": true
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#c4314b",
+                "value": null
+              },
+              {
+                "color": "#e0a400",
+                "value": 0.99
+              },
+              {
+                "color": "#2f7d4f",
+                "value": 0.995
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Orçamento de erro restante",
+      "description": "Com meta de 99%, pode falhar 1% das requisições. 100% = nada gasto; 0% ou negativo = SLO estourado.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - ((sum(increase(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[$__range])) / sum(increase(http_server_request_duration_seconds_count[$__range]))) or vector(0)) / 0.01",
+          "instant": true
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#c4314b",
+                "value": null
+              },
+              {
+                "color": "#e0a400",
+                "value": 0.25
+              },
+              {
+                "color": "#2f7d4f",
+                "value": 0.5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Cotação/pedido em menos de 500 ms (meta 95%)",
+      "description": "SLO de latência: 95% das cotações e pedidos respondem em até 500 ms.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(http_server_request_duration_seconds_bucket{http_route=~\"/cotacao|/pedidos\",le=\"0.5\"}[$__range])) / sum(increase(http_server_request_duration_seconds_count{http_route=~\"/cotacao|/pedidos\"}[$__range]))",
+          "instant": true
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#c4314b",
+                "value": null
+              },
+              {
+                "color": "#e0a400",
+                "value": 0.95
+              },
+              {
+                "color": "#2f7d4f",
+                "value": 0.99
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Velocidade de queima (última 1 h)",
+      "description": "1x = gasta o orçamento exatamente no ritmo do SLO. Acima de 1x, o orçamento acaba antes do fim do período.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[1h])) / sum(rate(http_server_request_duration_seconds_count[1h])) or vector(0)) / 0.01",
+          "instant": true
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "x",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#2f7d4f",
+                "value": null
+              },
+              {
+                "color": "#e0a400",
+                "value": 1
+              },
+              {
+                "color": "#c4314b",
+                "value": 6
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "alertlist",
+      "title": "Alertas",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 7
+      },
+      "options": {
+        "viewMode": "list",
+        "stateFilter": {
+          "firing": true,
+          "pending": true,
+          "normal": true
+        },
+        "showInstances": false,
+        "sortOrder": 1,
+        "maxItems": 10,
+        "groupMode": "default",
+        "alertInstanceLabelFilter": "",
+        "folder": {
+          "uid": "solus-frete"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "RED — saúde da API",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
         "w": 24,
         "h": 1
       },
@@ -35,7 +293,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 1,
+        "y": 14,
         "w": 6,
         "h": 4
       },
@@ -63,7 +321,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 1,
+        "y": 14,
         "w": 6,
         "h": 4
       },
@@ -91,7 +349,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 1,
+        "y": 14,
         "w": 6,
         "h": 4
       },
@@ -119,7 +377,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 1,
+        "y": 14,
         "w": 6,
         "h": 4
       },
@@ -147,7 +405,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 18,
         "w": 12,
         "h": 8
       },
@@ -175,7 +433,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 5,
+        "y": 18,
         "w": 12,
         "h": 8
       },
@@ -203,7 +461,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 26,
         "w": 24,
         "h": 9
       },
@@ -236,7 +494,7 @@
       "title": "Negócio",
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 35,
         "w": 24,
         "h": 1
       },
@@ -253,7 +511,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 36,
         "w": 8,
         "h": 8
       },
@@ -281,7 +539,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 23,
+        "y": 36,
         "w": 8,
         "h": 8
       },
@@ -309,7 +567,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 23,
+        "y": 36,
         "w": 8,
         "h": 8
       },
@@ -337,7 +595,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 44,
         "w": 12,
         "h": 7
       },
@@ -365,7 +623,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 31,
+        "y": 44,
         "w": 12,
         "h": 7
       },
@@ -388,7 +646,7 @@
       "title": "Logs",
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 51,
         "w": 24,
         "h": 1
       },
@@ -405,7 +663,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 52,
         "w": 8,
         "h": 8
       },
@@ -432,7 +690,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 39,
+        "y": 52,
         "w": 8,
         "h": 8
       },
@@ -459,7 +717,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 39,
+        "y": 52,
         "w": 8,
         "h": 8
       },
@@ -486,7 +744,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 47,
+        "y": 60,
         "w": 24,
         "h": 10
       },
@@ -513,7 +771,7 @@
       "title": "Traces",
       "gridPos": {
         "x": 0,
-        "y": 57,
+        "y": 70,
         "w": 24,
         "h": 1
       },
@@ -530,7 +788,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 58,
+        "y": 71,
         "w": 12,
         "h": 9
       },
@@ -558,7 +816,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 58,
+        "y": 71,
         "w": 12,
         "h": 9
       },
@@ -586,7 +844,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 67,
+        "y": 80,
         "w": 24,
         "h": 9
       },

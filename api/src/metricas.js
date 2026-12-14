@@ -37,6 +37,26 @@ meter.createObservableGauge('solus_db_conexoes', {
   } catch { /* versao do mysql2 mudou os campos internos */ }
 });
 
+// Dia 5: disponibilidade do banco como metrica (1 = respondeu ao ping, 0 = fora).
+// O /health so responde a quem pergunta; o alerta precisa de um numero continuo no Prometheus.
+// So pinga com a telemetria ligada, para nao gerar consultas extras no Railway.
+let bancoOk = 1;
+if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
+  setInterval(async () => {
+    try {
+      const conn = await pool.getConnection();
+      await conn.ping();
+      conn.release();
+      bancoOk = 1;
+    } catch {
+      bancoOk = 0;
+    }
+  }, 5000).unref();
+}
+meter.createObservableGauge('solus_db_disponivel', {
+  description: '1 se o MySQL respondeu ao ultimo ping, 0 se nao',
+}).addCallback((r) => r.observe(bancoOk));
+
 module.exports = {
   registrarCotacao({ cidade, categoria, ofertas }) {
     cotacoes.add(1, { cidade: cidade || 'desconhecida', categoria: String(categoria) });

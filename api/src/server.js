@@ -26,6 +26,14 @@ app.use(pinoHttp({
   },
 }));
 
+// Dia 5 (laboratorio): atraso artificial para testar o alerta de latencia.
+// So existe quando LAB_LATENCIA_MS > 0; em producao a variavel nao e definida.
+const atrasoLab = Number(process.env.LAB_LATENCIA_MS || 0);
+if (atrasoLab > 0) {
+  logger.warn({ atrasoMs: atrasoLab }, 'LAB: atraso artificial ligado em /cotacao e /pedidos');
+  app.use(['/cotacao', '/pedidos'], (_req, _res, next) => setTimeout(next, atrasoLab));
+}
+
 app.get('/health', async (_req, res) => {
   try {
     const conn = await pool.getConnection();

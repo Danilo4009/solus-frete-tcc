@@ -13,7 +13,7 @@ Plano completo: https://claude.ai/artifact/NbF8fpSb1bTaL5sAyg85bL
 | 2 | Métricas | [estudo/dia-02-metricas.md](estudo/dia-02-metricas.md) |
 | 3 | Logs | [estudo/dia-03-logs.md](estudo/dia-03-logs.md) |
 | 4 | Traces | [estudo/dia-04-traces.md](estudo/dia-04-traces.md) |
-| 5 | Alertas e SLO | — |
+| 5 | Alertas e SLO | [estudo/dia-05-alertas-slo.md](estudo/dia-05-alertas-slo.md) |
 | 6 | Carga e incidentes | — |
 | 7 | Produção (Grafana Cloud) | — |
 
