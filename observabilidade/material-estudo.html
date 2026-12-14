@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Laboratório de Observabilidade Solus Frete</title>
-<meta name="claude:search" content="Material de estudo de observabilidade construído sobre a API do Solus Frete. O leitor acompanha, dia a dia, métricas, logs e traces com Grafana, Prometheus, Loki, Tempo e OpenTelemetry, com conceitos, código, consultas e exercícios. Página de leitura em coluna única com navegação por dia, parecida com um caderno de curso.">
+<meta name="claude:search" content="Material de estudo de observabilidade construído sobre a API do Solus Frete. O leitor acompanha, dia a dia, métricas, logs, traces, alertas e SLO com Grafana, Prometheus, Loki, Tempo e OpenTelemetry, com conceitos, código, consultas e exercícios. Página de leitura em coluna única com navegação por dia, parecida com um caderno de curso.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
 <style>
@@ -60,14 +60,15 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
   <a href="#dia-2">Dia 2 · Métricas</a>
   <a href="#dia-3">Dia 3 · Logs</a>
   <a href="#dia-4">Dia 4 · Traces</a>
-  <a class="off" href="#dia-5">Dia 5 · Alertas</a>
+  <a href="#dia-5">Dia 5 · Alertas</a>
   <a class="off" href="#dia-6">Dia 6 · Carga</a>
+  <a href="#runbooks">Runbooks</a>
   <a href="#comandos">Comandos</a>
 </div></nav>
 
 <main>
 <header>
-  <div class="eyebrow">Material de estudo · atualizado em 14/12/2026 · Dia 4</div>
+  <div class="eyebrow">Material de estudo · atualizado em 14/12/2026 · Dia 5</div>
   <h1>Laboratório de Observabilidade Solus Frete</h1>
   <p class="lead">Instrumentar a API do Solus Frete (Node/Express + MySQL) com métricas, logs e traces, visualizar tudo no Grafana e treinar o diagnóstico de problemas reais.</p>
 </header>
@@ -81,8 +82,8 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
     <div class="fase feito"><span class="dia">Dia 2 <span class="estado">feito</span></span><b>Métricas</b><span>OpenTelemetry na API, métricas de negócio e dashboard RED.</span></div>
     <div class="fase feito"><span class="dia">Dia 3 <span class="estado">feito</span></span><b>Logs</b><span>Logs em JSON (pino) com <code>trace_id</code> no Loki, e um bug real corrigido.</span></div>
     <div class="fase feito"><span class="dia">Dia 4 <span class="estado">feito</span></span><b>Traces</b><span>Caminho de um <code>POST /pedidos</code>: rota → preço → MySQL, no Tempo.</span></div>
-    <div class="fase agora"><span class="dia">Dia 5 <span class="estado">próximo</span></span><b>Alertas e SLO</b><span>99% sem erro, p95 &lt; 500 ms; alertas com runbook.</span></div>
-    <div class="fase"><span class="dia">Dia 6</span><b>Carga e incidentes</b><span>k6 simulando clientes, falhas injetadas e relatório de 3 incidentes.</span></div>
+    <div class="fase feito"><span class="dia">Dia 5 <span class="estado">feito</span></span><b>Alertas e SLO</b><span>99% sem erro, p95 &lt; 500 ms; alertas com runbook.</span></div>
+    <div class="fase agora"><span class="dia">Dia 6 <span class="estado">próximo</span></span><b>Carga e incidentes</b><span>k6 simulando clientes, falhas injetadas e relatório de 3 incidentes.</span></div>
     <div class="fase"><span class="dia">Dia 7 · opcional</span><b>Produção</b><span>API do Railway enviando dados ao Grafana Cloud gratuito.</span></div>
   </div>
   <div class="tbl"><table>
@@ -496,6 +497,153 @@ emSpan('cotacao.montar', { 'solus.cidade': 'Sao Paulo', 'solus.categoria_id': 2 
   </div>
 </section>
 
+<!-- ================= DIA 5 ================= -->
+<section id="dia-5">
+  <div class="cab"><div class="eyebrow">Dia 5</div><h2>Alertas e SLO</h2><span class="meta">commit ad9549a</span></div>
+  <p>Objetivo: o Grafana avisar sozinho quando os clientes forem afetados, com uma meta clara de qualidade (SLO) e um roteiro do que fazer (runbook).</p>
+
+  <div class="bloco">
+    <h3>Em uma frase</h3>
+    <p>Até aqui, alguém precisava estar olhando o dashboard. Agora o Grafana avalia três regras a cada 30 segundos e envia uma notificação quando o banco cai, quando os erros passam de 5% ou quando cotar e pedir fica lento; e o topo do dashboard mostra quanto da meta de qualidade já foi gasto.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Conceitos</h3>
+    <div class="tbl"><table>
+      <tr><th>Termo</th><th>O que é</th><th>No Solus Frete</th></tr>
+      <tr><td><b>SLI</b></td><td>Indicador: o que se mede.</td><td>Fração das requisições sem 5xx; fração de cotações/pedidos em até 500 ms.</td></tr>
+      <tr><td><b>SLO</b></td><td>Objetivo: a meta para o SLI.</td><td>99% sem erro; 95% em até 500 ms.</td></tr>
+      <tr><td><b>Orçamento de erro</b></td><td>O quanto o SLO permite falhar.</td><td>1% das requisições.</td></tr>
+      <tr><td><b>Velocidade de queima</b></td><td>Ritmo em que o orçamento é gasto.</td><td>1x = acaba exatamente no fim do período.</td></tr>
+    </table></div>
+    <ul>
+      <li><b>Alerta bom</b> = sintoma que afeta o usuário + ação clara. Alertar causas sem impacto (CPU em 80%) gera ruído e as pessoas passam a ignorar os alertas.</li>
+      <li><b>Estados no Grafana:</b> Normal → <b>Pending</b> (condição verdadeira, aguardando o tempo de espera <code>for</code>) → <b>Firing</b> (notifica) → Normal (notifica “resolvido”).</li>
+      <li><b>Alertas como código:</b> as regras ficam num arquivo versionado e são aplicadas por script, em vez de clicadas na tela. Dá para revisar, repetir e recriar.</li>
+    </ul>
+  </div>
+
+  <div class="bloco">
+    <h3>O que mudou</h3>
+    <div class="tbl"><table>
+      <tr><th>Arquivo</th><th>Mudança</th></tr>
+      <tr><td><code>api/src/metricas.js</code></td><td>Gauge <code>solus_db_disponivel</code>: pinga o MySQL a cada 5 s (só com a telemetria ligada). O <code>/health</code> só responde a quem pergunta; o alerta precisa de um número contínuo.</td></tr>
+      <tr><td><code>api/src/server.js</code></td><td><code>LAB_LATENCIA_MS</code>: atraso artificial em /cotacao e /pedidos, para testar o alerta de latência. Desligado por padrão.</td></tr>
+      <tr><td><code>observabilidade/docker-compose.yml</code></td><td>Serviço <code>alertas</code>: um receptor de webhook que imprime cada notificação no log.</td></tr>
+      <tr><td><code>observabilidade/grafana/alertas.js</code></td><td>Pasta, ponto de contato, política de notificação e as 3 regras.</td></tr>
+      <tr><td><code>observabilidade/aplicar-alertas.sh</code></td><td>Aplica tudo pela API de provisionamento do Grafana.</td></tr>
+      <tr><td><code>observabilidade/runbooks.md</code></td><td>O que fazer em cada alerta (também na seção Runbooks abaixo).</td></tr>
+    </table></div>
+  </div>
+
+  <div class="bloco">
+    <h3>As regras</h3>
+    <div class="tbl"><table>
+      <tr><th>Alerta</th><th>Condição</th><th>Espera</th><th>Severidade</th></tr>
+      <tr><td>Banco de dados indisponível</td><td><code>min(solus_db_disponivel) &lt; 1</code></td><td>30 s</td><td>crítico</td></tr>
+      <tr><td>Taxa de erro 5xx acima de 5%</td><td>5xx ÷ total, janela de 2 min, &gt; 0,05</td><td>1 min</td><td>crítico</td></tr>
+      <tr><td>Latência p95 acima de 500 ms</td><td>p95 de /cotacao e /pedidos, janela de 2 min, &gt; 0,5 s</td><td>1 min</td><td>aviso</td></tr>
+    </table></div>
+<pre><code>// grafana/alertas.js — cada regra é uma consulta (A) e um limite (C)
+regra({
+  titulo: 'Banco de dados indisponível', severidade: 'critico',
+  expr: 'min(solus_db_disponivel)', condicao: 'lt', limite: 1, para: '30s',
+  resumo: 'A API não consegue falar com o MySQL há mais de 30 s.',
+})</code></pre>
+  </div>
+
+  <div class="bloco">
+    <h3>Testes medidos</h3>
+    <h4>MySQL parado, com tráfego constante</h4>
+    <div class="tbl"><table>
+      <tr><th>Tempo</th><th>Banco indisponível</th><th>Erro 5xx</th></tr>
+      <tr><td>0 s</td><td>MySQL parado</td><td>—</td></tr>
+      <tr><td>+33 s</td><td>Pending</td><td>Normal</td></tr>
+      <tr><td>+48 s</td><td>Pending</td><td>Pending</td></tr>
+      <tr><td>+63 s</td><td><b>Firing</b> → notificação</td><td>Pending</td></tr>
+      <tr><td>+109 s</td><td>Firing</td><td><b>Firing</b> → notificação</td></tr>
+      <tr><td>MySQL religado +31 s</td><td>Normal → <code>[RESOLVED]</code></td><td>Firing</td></tr>
+      <tr><td>MySQL religado +61 s</td><td>Normal</td><td>Normal</td></tr>
+    </table></div>
+    <h4>Atraso de 800 ms</h4>
+    <p>Com <code>LAB_LATENCIA_MS=800</code>, uma cotação passou a levar 0,9 s. O alerta de latência ficou Pending em cerca de 62 s e disparou em cerca de 123 s.</p>
+    <h4>O que chega no webhook</h4>
+<pre><code>"title": "[FIRING:1] Taxa de erro 5xx acima de 5% (Solus Frete solus-frete-api critico)",
+"summary": "Mais de 5% das requisições estão falhando com erro do servidor.",
+"runbook_url": "https://claude.ai/artifact/NbF8fpSb1bTaL5sAyg85bL#runbooks-erros"</code></pre>
+    <p class="nota">Por que não dispara na hora? Tempo até disparar ≈ janela da consulta (2 min “enchendo” de dados ruins) + espera <code>for</code> (1 min) + intervalo de avaliação (30 s). Janelas curtas detectam mais rápido, mas disparam por qualquer oscilação. É uma troca.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>SLO no dashboard</h3>
+    <p>Nova linha no topo, <b>SLO e alertas</b>: disponibilidade (meta 99%), orçamento de erro restante, fração de cotações e pedidos em até 500 ms (meta 95%), velocidade de queima da última hora e a lista de alertas com o estado de cada um.</p>
+<pre><code># disponibilidade no período
+1 - sum(increase(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[$__range]))
+  / sum(increase(http_server_request_duration_seconds_count[$__range]))
+
+# orçamento restante (meta de 99% = 1% pode falhar)
+1 - (fração_de_erro / 0.01)
+
+# fração rápida: o bucket le="0.5" conta quem terminou em até 0,5 s
+sum(increase(http_server_request_duration_seconds_bucket{http_route=~"/cotacao|/pedidos",le="0.5"}[$__range]))
+  / sum(increase(http_server_request_duration_seconds_count{http_route=~"/cotacao|/pedidos"}[$__range]))</code></pre>
+    <p class="nota">Logo depois dos testes, a janela de 1 hora mostrava disponibilidade de 27%, queima de 72x e só 57% das cotações rápidas. Três minutos de banco fora, com tráfego constante, estouram sozinhos o orçamento de uma hora inteira.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Exercícios</h3>
+    <ol>
+      <li>Crie um alerta de negócio: “nenhum pedido criado em 10 minutos enquanto há cotações acontecendo”.</li>
+      <li>Troque a espera do alerta de banco para 0 s. O que muda? Qual o risco?</li>
+      <li>Quantos minutos de indisponibilidade total cabem num SLO de 99% em 30 dias? (Resposta: 432 min, cerca de 7,2 h.)</li>
+      <li>Crie um alerta de queima rápida (&gt; 14x em 1 h) e outro de queima lenta (&gt; 1x em 6 h). Por que ter os dois?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ================= RUNBOOKS ================= -->
+<section id="runbooks">
+  <div class="cab"><div class="eyebrow">Referência</div><h2>Runbooks</h2></div>
+  <p>Cada alerta do Grafana traz um link para o roteiro correspondente abaixo.</p>
+
+  <div class="bloco" id="runbooks-banco">
+    <h3>Banco de dados indisponível <span class="estado">crítico</span></h3>
+    <p><b>Sinal:</b> o ping ao MySQL falha há mais de 30 s. <b>Impacto:</b> login, cotação e pedidos respondem 500.</p>
+    <ol>
+      <li>Confirmar: <code>curl localhost:3333/health</code> responde <code>"banco":"indisponivel"</code>.</li>
+      <li>O MySQL está de pé? <code>docker compose -f observabilidade/docker-compose.yml ps mysql</code>. No Railway: <code>railway status</code>; ele pode estar acordando do modo Sleeping.</li>
+      <li>Ler o erro no Loki: <code>{service_name="solus-frete-api"} | detected_level="error"</code>. <code>ENOTFOUND</code> = host não existe; <code>ECONNREFUSED</code> = MySQL parado; <code>ER_ACCESS_DENIED</code> = senha ou variáveis erradas.</li>
+      <li>Corrigir: <code>docker compose ... start mysql</code>. No Railway: Deploy ou Restart no serviço MySQL.</li>
+      <li>Verificar: o alerta volta a Normal e chega <code>[RESOLVED]</code> no webhook.</li>
+    </ol>
+  </div>
+
+  <div class="bloco" id="runbooks-erros">
+    <h3>Taxa de erro 5xx acima de 5% <span class="estado">crítico</span></h3>
+    <p><b>Sinal:</b> mais de 5% das requisições com erro do servidor nos últimos 2 minutos, por 1 minuto.</p>
+    <ol>
+      <li>O alerta de banco também disparou? Se sim, siga o roteiro do banco: é a causa mais comum.</li>
+      <li>Qual rota? Dashboard → “Respostas por status” e “Requisições/s por rota”.</li>
+      <li>Qual erro? Painel de avisos e erros (Loki) → abrir o <code>trace_id</code> → o span vermelho mostra a exceção.</li>
+      <li>Começou logo após um deploy? Volte para a versão anterior.</li>
+    </ol>
+  </div>
+
+  <div class="bloco" id="runbooks-latencia">
+    <h3>Latência p95 acima de 500 ms <span class="estado">aviso</span></h3>
+    <p><b>Sinal:</b> 5% das cotações ou pedidos mais lentos levam mais de meio segundo, por 1 minuto.</p>
+    <ol>
+      <li>No laboratório: o atraso artificial está ligado? <code>docker compose ... exec api printenv LAB_LATENCIA_MS</code>.</li>
+      <li>No Tempo, busque <code>{kind=server &amp;&amp; duration &gt; 500ms}</code>, abra um trace e ache o span mais largo.
+        <ul>
+          <li>Spans <code>SELECT</code> ou <code>COMMIT</code> largos → banco lento. Veja “Conexões MySQL em uso”: pool cheio?</li>
+          <li>Espaço vazio antes do handler → algo antes da rota (middleware, atraso artificial).</li>
+        </ul></li>
+      <li>O volume subiu muito? Painel de req/s. Se sim, considere mais recursos.</li>
+    </ol>
+  </div>
+</section>
+
 <!-- ================= COMANDOS ================= -->
 <section id="comandos">
   <div class="cab"><div class="eyebrow">Referência</div><h2>Comandos do laboratório</h2></div>
@@ -505,6 +653,9 @@ cd ~/Developer/solus-frete-obs
 docker compose -f observabilidade/docker-compose.yml up -d --build
 ./observabilidade/importar-dashboard.sh                        # (re)importa os dashboards
 ./observabilidade/gerar-trafego.sh 30                          # gera dados
+./observabilidade/aplicar-alertas.sh                           # aplica/atualiza os alertas
+docker compose -f observabilidade/docker-compose.yml logs -f alertas   # notificações recebidas
+LAB_LATENCIA_MS=800 docker compose -f observabilidade/docker-compose.yml up -d api  # liga atraso
 
 # Grafana: http://localhost:3000  (admin / admin)
 # API:     http://localhost:3333/health
