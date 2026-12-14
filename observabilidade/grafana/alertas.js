@@ -40,6 +40,14 @@ module.exports = {
         condicao: 'gt', limite: 0.05, para: '1m', runbook: 'erros',
         resumo: 'Mais de 5% das requisições estão falhando com erro do servidor.',
       }),
+      // Dia 6: criado depois do incidente 2. 20% dos pedidos falhavam e o alerta geral nao via,
+      // porque catalogo e cotacao (a maioria das requisicoes) diluiam a taxa para 2,5%.
+      regra({
+        uid: 'solus-pedidos-falhando', titulo: 'Pedidos falhando (acima de 5%)', severidade: 'critico',
+        expr: 'sum(rate(http_server_request_duration_seconds_count{http_route="/pedidos",http_request_method="POST",http_response_status_code=~"5.."}[2m])) / sum(rate(http_server_request_duration_seconds_count{http_route="/pedidos",http_request_method="POST"}[2m]))',
+        condicao: 'gt', limite: 0.05, para: '1m', runbook: 'pedidos',
+        resumo: 'Mais de 5% das tentativas de criar pedido estão falhando: é receita perdida.',
+      }),
       regra({
         uid: 'solus-latencia', titulo: 'Latência p95 acima de 500 ms em cotação/pedidos', severidade: 'aviso',
         expr: 'histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{http_route=~"/cotacao|/pedidos"}[2m])))',

@@ -29,6 +29,8 @@ services:
       OTEL_SERVICE_NAME: solus-frete-api
       # Dia 5: atraso artificial (ms) para testar alertas. Ex.: LAB_LATENCIA_MS=800 docker compose ... up -d api
       LAB_LATENCIA_MS: ${LAB_LATENCIA_MS:-0}
+      # Dia 6: % de POST /pedidos que falham com 500. Ex.: LAB_ERRO_PCT=20
+      LAB_ERRO_PCT: ${LAB_ERRO_PCT:-0}
     ports:
       - "3333:3333"
     depends_on:

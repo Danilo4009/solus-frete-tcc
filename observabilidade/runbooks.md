@@ -21,6 +21,14 @@ Versão web: https://claude.ai/artifact/NbF8fpSb1bTaL5sAyg85bL#runbooks
 3. Qual erro? Loki → avisos e erros; abrir o `trace_id` → span vermelho com a exceção.
 4. Começou após um deploy? Reverter para a versão anterior.
 
+## Pedidos falhando acima de 5% (crítico)
+**Sinal:** mais de 5% dos `POST /pedidos` com 5xx nos últimos 2 min, por 1 min. Pode disparar sozinho,
+com a taxa geral normal: as outras rotas diluem o problema.
+1. Loki → `{service_name="solus-frete-api"} |= "Erro nao tratado"` → ler `exception_stacktrace`.
+2. Laboratório: `LAB_ERRO_PCT` está ligado? (`printenv LAB_ERRO_PCT` no contêiner da api).
+3. `Duplicate entry ... uk_pedido_codigo` → corrida na geração do código (corrigida no Dia 6).
+4. Erro de banco → runbook do banco. Erro novo após deploy → reverter.
+
 ## Latência p95 acima de 500 ms (aviso)
 **Sinal:** p95 de `/cotacao` e `/pedidos` acima de 500 ms por 1 min.
 1. Laboratório: `LAB_LATENCIA_MS` está ligado? `docker compose ... exec api printenv LAB_LATENCIA_MS`.

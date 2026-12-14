@@ -34,6 +34,17 @@ if (atrasoLab > 0) {
   app.use(['/cotacao', '/pedidos'], (_req, _res, next) => setTimeout(next, atrasoLab));
 }
 
+// Dia 6 (laboratorio): erro 500 em uma fracao dos POST /pedidos, simulando uma falha intermitente.
+// LAB_ERRO_PCT=20 -> cerca de 20% dos pedidos falham. Desligado por padrao.
+const erroLabPct = Number(process.env.LAB_ERRO_PCT || 0);
+if (erroLabPct > 0) {
+  logger.warn({ erroPct: erroLabPct }, 'LAB: erro intermitente ligado em POST /pedidos');
+  app.post('/pedidos', (_req, _res, next) => {
+    if (Math.random() * 100 < erroLabPct) return next(new Error('LAB: falha intermitente simulada no gateway de pagamento'));
+    next();
+  });
+}
+
 app.get('/health', async (_req, res) => {
   try {
     const conn = await pool.getConnection();
