@@ -152,7 +152,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(http_server_request_duration_seconds_bucket{http_route=~\"/cotacao|/pedidos\",le=\"0.5\"}[$__range])) / sum(increase(http_server_request_duration_seconds_count{http_route=~\"/cotacao|/pedidos\"}[$__range]))",
+          "expr": "(sum(increase(http_server_request_duration_seconds_bucket{http_route=~\"/cotacao|/pedidos\",le=\"0.5\"}[$__range])) / sum(increase(http_server_request_duration_seconds_count{http_route=~\"/cotacao|/pedidos\"}[$__range]))) >= 0",
           "instant": true
         }
       ],
@@ -185,6 +185,10 @@
                 "value": 0.99
               }
             ]
+          },
+          "noValue": "sem tráfego",
+          "color": {
+            "mode": "thresholds"
           }
         },
         "overrides": []
