@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Laboratório de Observabilidade Solus Frete</title>
-<meta name="claude:search" content="Material de estudo de observabilidade construído sobre a API do Solus Frete. O leitor acompanha, dia a dia, métricas, logs, traces, alertas e SLO com Grafana, Prometheus, Loki, Tempo e OpenTelemetry, com conceitos, código, consultas e exercícios. Página de leitura em coluna única com navegação por dia, parecida com um caderno de curso.">
+<meta name="claude:search" content="Material de estudo de observabilidade construído sobre a API do Solus Frete. O leitor acompanha, dia a dia, métricas, logs, traces, alertas, SLO e testes de carga com Grafana e k6, Prometheus, Loki, Tempo e OpenTelemetry, com conceitos, código, consultas e exercícios. Página de leitura em coluna única com navegação por dia, parecida com um caderno de curso.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
 <style>
@@ -61,14 +61,14 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
   <a href="#dia-3">Dia 3 · Logs</a>
   <a href="#dia-4">Dia 4 · Traces</a>
   <a href="#dia-5">Dia 5 · Alertas</a>
-  <a class="off" href="#dia-6">Dia 6 · Carga</a>
+  <a href="#dia-6">Dia 6 · Carga</a>
   <a href="#runbooks">Runbooks</a>
   <a href="#comandos">Comandos</a>
 </div></nav>
 
 <main>
 <header>
-  <div class="eyebrow">Material de estudo · atualizado em 14/12/2026 · Dia 5</div>
+  <div class="eyebrow">Material de estudo · atualizado em 14/12/2026 · Dia 6</div>
   <h1>Laboratório de Observabilidade Solus Frete</h1>
   <p class="lead">Instrumentar a API do Solus Frete (Node/Express + MySQL) com métricas, logs e traces, visualizar tudo no Grafana e treinar o diagnóstico de problemas reais.</p>
 </header>
@@ -83,8 +83,8 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
     <div class="fase feito"><span class="dia">Dia 3 <span class="estado">feito</span></span><b>Logs</b><span>Logs em JSON (pino) com <code>trace_id</code> no Loki, e um bug real corrigido.</span></div>
     <div class="fase feito"><span class="dia">Dia 4 <span class="estado">feito</span></span><b>Traces</b><span>Caminho de um <code>POST /pedidos</code>: rota → preço → MySQL, no Tempo.</span></div>
     <div class="fase feito"><span class="dia">Dia 5 <span class="estado">feito</span></span><b>Alertas e SLO</b><span>99% sem erro, p95 &lt; 500 ms; alertas com runbook.</span></div>
-    <div class="fase agora"><span class="dia">Dia 6 <span class="estado">próximo</span></span><b>Carga e incidentes</b><span>k6 simulando clientes, falhas injetadas e relatório de 3 incidentes.</span></div>
-    <div class="fase"><span class="dia">Dia 7 · opcional</span><b>Produção</b><span>API do Railway enviando dados ao Grafana Cloud gratuito.</span></div>
+    <div class="fase feito"><span class="dia">Dia 6 <span class="estado">feito</span></span><b>Carga e incidentes</b><span>k6 com até 300 clientes, 3 incidentes, um bug de concorrência corrigido e um alerta novo.</span></div>
+    <div class="fase agora"><span class="dia">Dia 7 · opcional <span class="estado">próximo</span></span><b>Produção</b><span>API do Railway enviando dados ao Grafana Cloud gratuito.</span></div>
   </div>
   <div class="tbl"><table>
     <tr><th>Papel</th><th>Ferramenta</th><th>Uso no laboratório</th></tr>
@@ -543,6 +543,7 @@ emSpan('cotacao.montar', { 'solus.cidade': 'Sao Paulo', 'solus.categoria_id': 2 
       <tr><td>Banco de dados indisponível</td><td><code>min(solus_db_disponivel) &lt; 1</code></td><td>30 s</td><td>crítico</td></tr>
       <tr><td>Taxa de erro 5xx acima de 5%</td><td>5xx ÷ total, janela de 2 min, &gt; 0,05</td><td>1 min</td><td>crítico</td></tr>
       <tr><td>Latência p95 acima de 500 ms</td><td>p95 de /cotacao e /pedidos, janela de 2 min, &gt; 0,5 s</td><td>1 min</td><td>aviso</td></tr>
+      <tr><td>Pedidos falhando (Dia 6)</td><td>5xx em POST /pedidos, janela de 2 min, &gt; 0,05</td><td>1 min</td><td>crítico</td></tr>
     </table></div>
 <pre><code>// grafana/alertas.js — cada regra é uma consulta (A) e um limite (C)
 regra({
@@ -601,6 +602,101 @@ sum(increase(http_server_request_duration_seconds_bucket{http_route=~"/cotacao|/
   </div>
 </section>
 
+<!-- ================= DIA 6 ================= -->
+<section id="dia-6">
+  <div class="cab"><div class="eyebrow">Dia 6</div><h2>Carga e incidentes</h2><span class="meta">commit 77bd4e8</span></div>
+  <p>Objetivo: simular clientes com o k6, provocar falhas e treinar o diagnóstico usando só o Grafana. Cada incidente vira um relatório com linha do tempo, impacto, causa, evidência e ação.</p>
+
+  <div class="bloco">
+    <h3>Em uma frase</h3>
+    <p>Até aqui, o tráfego vinha de um script simples. Agora centenas de “clientes” usam a API ao mesmo tempo, e isso revelou um bug real que nenhum teste tinha pegado, uma falha que os alertas não viam e um alerta que chega tarde demais.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Conceitos</h3>
+    <ul>
+      <li><b>VU</b> (usuário virtual): um “cliente” do k6 que repete o fluxo do app, com pausas de pessoa real.</li>
+      <li><b>Rampa</b>: o número de VUs sobe aos poucos até o pico, para ver em que ponto as coisas pioram.</li>
+      <li><b>Threshold</b>: critério de aprovação do teste. Os SLOs do Dia 5 viraram thresholds: p95 abaixo de 500 ms e menos de 1% de falhas.</li>
+      <li><b>Tempo de detecção</b> (quanto demora para alguém saber) e <b>tempo de recuperação</b> (quanto demora para voltar ao normal).</li>
+      <li><b>Postmortem sem culpa</b>: o relatório foca no sistema e nos sinais, não em quem errou.</li>
+    </ul>
+  </div>
+
+  <div class="bloco">
+    <h3>O teste de carga</h3>
+<pre><code>// k6/fluxo-pedido.js — cada VU repete o caminho do app
+const cat = http.get(`${API}/catalogo/veiculos`);          // abre o app
+sleep(Math.random() * 2);                                    // pessoa escolhendo
+const cot = http.post(`${API}/cotacao`, ...);                // pede preço
+sleep(1 + Math.random() * 2);                                // comparando ofertas
+if (Math.random() &lt; 0.3) http.post(`${API}/pedidos`, ...); // 30% viram pedido</code></pre>
+<pre><code>k6 run observabilidade/k6/fluxo-pedido.js                     # rampa até 40 VUs
+k6 run -e PICO=300 -e DURACAO=1m observabilidade/k6/fluxo-pedido.js</code></pre>
+    <p>Para os incidentes, a API ganhou uma segunda falha controlada: <code>LAB_ERRO_PCT=20</code> faz cerca de 20% dos <code>POST /pedidos</code> falharem com 500. Assim como o atraso do Dia 5, ela só existe no laboratório.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Incidente 1 · Saturação revela corrida no código do pedido</h3>
+    <div class="tbl"><table>
+      <tr><td><b>Carga</b></td><td>Rampa até 300 VUs, cerca de 160 req/s no pico, servidor com 2 CPUs.</td></tr>
+      <tr><td><b>Impacto</b></td><td>310 de 2052 pedidos falharam (16%). Catálogo e cotação: nenhum erro.</td></tr>
+      <tr><td><b>Detecção</b></td><td>Threshold do k6 (falhas de 1,96%). Nenhum alerta: a taxa geral ficou baixa.</td></tr>
+      <tr><td><b>Diagnóstico</b></td><td>Loki: 310 respostas 500 em <code>POST /pedidos</code>. O campo <code>exception_stacktrace</code> do log mostrou <code>Duplicate entry 'SF-002105' for key 'pedido.uk_pedido_codigo'</code>.</td></tr>
+      <tr><td><b>Causa</b></td><td>O código do pedido era <code>MAX(id)+1</code>, lido antes do INSERT. Dois pedidos simultâneos liam o mesmo número e o segundo esbarrava na chave única. Com um usuário por vez, o bug nunca aparece.</td></tr>
+      <tr><td><b>Correção</b></td><td>O INSERT usa um código provisório único e, logo depois, um UPDATE grava <code>SF-</code> + o id que o MySQL atribuiu, que é único por definição.</td></tr>
+      <tr><td><b>Verificação</b></td><td>Mesmo teste: 0% de falhas, 2067 pedidos, p95 do pedido de 170 ms para 25 ms. Todos os pedidos novos têm código igual ao id.</td></tr>
+    </table></div>
+    <p class="nota">O esquema antigo tinha um segundo defeito: cada transação desfeita consumia um id, e o código deixava de corresponder ao id. 190 pedidos antigos do laboratório ficaram assim. Este bug também existe na <code>main</code>, ou seja, no Railway.</p>
+    <p>Fora o bug, a API aguentou bem: cerca de 160 req/s com p95 da cotação até 30 ms, CPU da API perto de 50% e o pool de conexões batendo 10 de 10 só por um instante.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Incidente 2 · Falha intermitente diluída</h3>
+    <div class="tbl"><table>
+      <tr><td><b>Injeção</b></td><td><code>LAB_ERRO_PCT=20</code> com 40 VUs.</td></tr>
+      <tr><td><b>Impacto</b></td><td>78 de 386 pedidos falharam (20%).</td></tr>
+      <tr><td><b>Detecção</b></td><td><b>Nenhum alerta.</b> Erro geral: 2,5%, abaixo do limite de 5%. Por rota: <code>/pedidos</code> com 20%.</td></tr>
+      <tr><td><b>Ação</b></td><td>Novo alerta <b>Pedidos falhando</b>: 5xx em <code>POST /pedidos</code> acima de 5%.</td></tr>
+      <tr><td><b>Reteste</b></td><td>Pending em 15 s, Firing em cerca de 76 s, notificação recebida. O alerta geral continuou inativo.</td></tr>
+    </table></div>
+    <p class="nota">Lição: catálogo e cotação são a maioria das requisições e “diluem” a falha da rota que gera receita. Alerte por jornada crítica, não só pelo total.</p>
+<pre><code># a mesma falha, vista de dois jeitos
+5xx geral:          2,5%   → alerta geral não dispara
+5xx em /pedidos:   20,0%   → alerta novo dispara</code></pre>
+  </div>
+
+  <div class="bloco">
+    <h3>Incidente 3 · O banco cai no meio do movimento</h3>
+    <div class="tbl"><table>
+      <tr><th>Tempo</th><th>O que aconteceu</th></tr>
+      <tr><td>+65 s</td><td>MySQL parado, com 40 VUs ativos</td></tr>
+      <tr><td>+95 s</td><td>Banco indisponível: Pending</td></tr>
+      <tr><td>+110 s</td><td>Erro 5xx e Pedidos falhando: Pending</td></tr>
+      <tr><td>+111 s</td><td>MySQL religado (46 s fora)</td></tr>
+      <tr><td>+115 s</td><td><code>/health</code> responde ok</td></tr>
+      <tr><td>+161 s</td><td><b>Erro 5xx: Firing, 50 s depois da recuperação</b></td></tr>
+    </table></div>
+    <ul>
+      <li><b>Impacto:</b> 774 requisições com erro (26% do teste). 30% das tentativas de catálogo e de cotação falharam.</li>
+      <li>Só 6 pedidos falharam: quem não conseguiu cotar nem chegou a pedir. O impacto real some da métrica de pedidos.</li>
+      <li>O alerta de banco não disparou: a queda de 46 s foi mais curta que a espera de 30 s somada ao intervalo de avaliação.</li>
+      <li>O alerta de 5xx chegou depois da recuperação: a janela de 2 minutos ainda “lembrava” dos erros. Quem fosse investigar encontraria tudo normal.</li>
+    </ul>
+    <p class="nota">Ajustes possíveis: espera menor no alerta de banco, janela menor (com mais alarmes falsos) ou alerta pelo consumo do orçamento de erro. Não existe ajuste perfeito; é uma troca entre detectar rápido e não incomodar à toa.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Exercícios</h3>
+    <ol>
+      <li>Rode <code>k6 run -e PICO=600 ...</code>. Onde está o limite agora? Qual recurso satura primeiro?</li>
+      <li>Ligue <code>LAB_LATENCIA_MS=300</code> e rode 100 VUs. O que acontece com o pool de conexões? Por quê?</li>
+      <li>Escreva o relatório do incidente 3 como se fosse para a equipe, em até 10 linhas.</li>
+      <li>Proponha um alerta que teria pego a queda de 46 s sem disparar a cada oscilação.</li>
+    </ol>
+  </div>
+</section>
+
 <!-- ================= RUNBOOKS ================= -->
 <section id="runbooks">
   <div class="cab"><div class="eyebrow">Referência</div><h2>Runbooks</h2></div>
@@ -626,6 +722,17 @@ sum(increase(http_server_request_duration_seconds_bucket{http_route=~"/cotacao|/
       <li>Qual rota? Dashboard → “Respostas por status” e “Requisições/s por rota”.</li>
       <li>Qual erro? Painel de avisos e erros (Loki) → abrir o <code>trace_id</code> → o span vermelho mostra a exceção.</li>
       <li>Começou logo após um deploy? Volte para a versão anterior.</li>
+    </ol>
+  </div>
+
+  <div class="bloco" id="runbooks-pedidos">
+    <h3>Pedidos falhando acima de 5% <span class="estado">crítico</span></h3>
+    <p><b>Sinal:</b> mais de 5% dos <code>POST /pedidos</code> com erro do servidor nos últimos 2 minutos, por 1 minuto. Pode disparar sozinho, com a taxa geral normal: as outras rotas diluem o problema (incidente 2 do Dia 6).</p>
+    <ol>
+      <li>No Loki: <code>{service_name="solus-frete-api"} |= "Erro nao tratado"</code> e leia o campo <code>exception_stacktrace</code>.</li>
+      <li>No laboratório: o erro intermitente está ligado? <code>docker compose ... exec api printenv LAB_ERRO_PCT</code>.</li>
+      <li><code>Duplicate entry ... uk_pedido_codigo</code> → corrida na geração do código (corrigida no Dia 6).</li>
+      <li>Erro de banco → roteiro do banco. Erro novo logo após um deploy → volte para a versão anterior.</li>
     </ol>
   </div>
 
@@ -656,6 +763,9 @@ docker compose -f observabilidade/docker-compose.yml up -d --build
 ./observabilidade/aplicar-alertas.sh                           # aplica/atualiza os alertas
 docker compose -f observabilidade/docker-compose.yml logs -f alertas   # notificações recebidas
 LAB_LATENCIA_MS=800 docker compose -f observabilidade/docker-compose.yml up -d api  # liga atraso
+LAB_ERRO_PCT=20 docker compose -f observabilidade/docker-compose.yml up -d api      # liga erro em pedidos
+docker compose -f observabilidade/docker-compose.yml up -d api                      # desliga as falhas
+k6 run -e PICO=300 -e DURACAO=1m observabilidade/k6/fluxo-pedido.js                 # teste de carga
 
 # Grafana: http://localhost:3000  (admin / admin)
 # API:     http://localhost:3333/health
