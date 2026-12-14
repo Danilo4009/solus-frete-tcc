@@ -7,6 +7,7 @@ const { montarCotacao, respostaCotacao } = require('../ofertas');
 const { validarCarga, verificarCompatibilidade } = require('../compatibilidade');
 
 const { registrarPedido, registrarRecusa } = require('../metricas');
+const { emSpan } = require('../rastreamento');
 const router = express.Router();
 router.use(autenticar);
 
@@ -238,7 +239,13 @@ router.post('/', rota(async (req, res) => {
   }
   if (errosCarga.length) throw erroHttp(400, errosCarga[0]);
 
-  const compat = verificarCompatibilidade(carga, categoria);
+  const compat = emSpan('pedido.verificar_compatibilidade',
+    { 'solus.categoria': categoria.nome, 'solus.peso_kg': Number(carga.pesoKg) || 0 },
+    (span) => {
+      const c = verificarCompatibilidade(carga, categoria);
+      span.setAttribute('solus.compativel', c.compativel);
+      return c;
+    });
   if (!compat.compativel) {
     registrarRecusa('carga_incompativel');
     req.log.warn({ evento: 'pedido_recusado', motivo: 'carga_incompativel', categoria: categoria.nome,
@@ -261,7 +268,7 @@ router.post('/', rota(async (req, res) => {
   const { distanciaKm: km, servicos: listaServicos, cupom: registroCupom } = resultado.contexto;
   const { valorFrete, valorAdicionais, desconto, total: valorTotal } = escolhido;
 
-  const pedidoId = await transacao(async (conn) => {
+  const pedidoId = await emSpan('pedido.gravar', { 'solus.categoria': categoria.nome }, () => transacao(async (conn) => {
     const [seq] = await conn.execute('SELECT COALESCE(MAX(id),0)+1 AS proximo FROM pedido');
     const codigo = 'SF-' + String(seq[0].proximo).padStart(6, '0');
 
@@ -328,7 +335,7 @@ router.post('/', rota(async (req, res) => {
     await ofertarAoParceiro(conn, { id, codigo, cliente_id: req.usuario.id }, escolhido, valorTotal);
 
     return id;
-  });
+  }));
 
   registrarPedido({ categoria: categoria.nome, parceiroTipo, valor: valorTotal });
   req.log.info({ evento: 'pedido_criado', pedidoId, categoria: categoria.nome, parceiroTipo, parceiroId,

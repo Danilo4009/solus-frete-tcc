@@ -12,7 +12,7 @@ Plano completo: https://claude.ai/artifact/NbF8fpSb1bTaL5sAyg85bL
 | 1 | Preparação do ambiente | [estudo/dia-01-ambiente.md](estudo/dia-01-ambiente.md) |
 | 2 | Métricas | [estudo/dia-02-metricas.md](estudo/dia-02-metricas.md) |
 | 3 | Logs | [estudo/dia-03-logs.md](estudo/dia-03-logs.md) |
-| 4 | Traces | — |
+| 4 | Traces | [estudo/dia-04-traces.md](estudo/dia-04-traces.md) |
 | 5 | Alertas e SLO | — |
 | 6 | Carga e incidentes | — |
 | 7 | Produção (Grafana Cloud) | — |

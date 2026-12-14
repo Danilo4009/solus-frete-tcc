@@ -6,6 +6,7 @@ const { PeriodicExportingMetricReader } = require('@opentelemetry/sdk-metrics');
 const { OTLPMetricExporter } = require('@opentelemetry/exporter-metrics-otlp-http');
 const { HttpInstrumentation } = require('@opentelemetry/instrumentation-http');
 const { ExpressInstrumentation } = require('@opentelemetry/instrumentation-express');
+const { MySQL2Instrumentation } = require('@opentelemetry/instrumentation-mysql2');
 const { PinoInstrumentation } = require('@opentelemetry/instrumentation-pino');
 const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-http');
 const { OTLPLogExporter } = require('@opentelemetry/exporter-logs-otlp-http');
@@ -27,6 +28,8 @@ const sdk = new NodeSDK({
     new ExpressInstrumentation(), // preenche o atributo http.route (/pedidos/:id)
     // Dia 3: injeta trace_id/span_id nos logs do pino e envia cada log ao OTel (Loki)
     new PinoInstrumentation(),
+    // Dia 4: um span por query no MySQL, com o SQL (sem os valores dos parametros)
+    new MySQL2Instrumentation(),
   ],
 });
 
