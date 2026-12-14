@@ -1,0 +1,22 @@
+Notificações recebidas pelo webhook do laboratório em 14/12/2026 (título de cada mensagem, em ordem):
+- [FIRING:1] Banco de dados indisponível (Solus Frete solus-frete-api critico)
+- [FIRING:1] Taxa de erro 5xx acima de 5% (Solus Frete solus-frete-api critico)
+- [RESOLVED] Banco de dados indisponível (Solus Frete solus-frete-api critico)
+- [RESOLVED] Taxa de erro 5xx acima de 5% (Solus Frete solus-frete-api critico)
+- [FIRING:1] Latência p95 acima de 500 ms em cotação/pedidos (Solus Frete solus-frete-api aviso)
+- [RESOLVED] Latência p95 acima de 500 ms em cotação/pedidos (Solus Frete solus-frete-api aviso)
+- [FIRING:1] Pedidos falhando (acima de 5%) (Solus Frete solus-frete-api critico)
+- [RESOLVED] Pedidos falhando (acima de 5%) (Solus Frete solus-frete-api critico)
+- [FIRING:1] Taxa de erro 5xx acima de 5% (Solus Frete solus-frete-api critico)
+- [RESOLVED] Taxa de erro 5xx acima de 5% (Solus Frete solus-frete-api critico)
+- [FIRING:1] Pedidos falhando (acima de 5%) (Solus Frete solus-frete-api critico)
+
+Exemplo de corpo (campos principais) de uma notificação:
+  "runbook_url": "https://claude.ai/artifact/NbF8fpSb1bTaL5sAyg85bL#runbooks-pedidos",
+  "summary": "Mais de 5% das tentativas de criar pedido estão falhando: é receita perdida."
+  "startsAt": "2026-12-14T14:34:20Z",
+  "alertname": "Pedidos falhando (acima de 5%)"
+  "alertname": "Pedidos falhando (acima de 5%)",
+  "severidade": "critico"
+  "title": "[FIRING:1] Pedidos falhando (acima de 5%) (Solus Frete solus-frete-api critico)",
+  "startsAt": "2026-12-14T15:20:20Z",

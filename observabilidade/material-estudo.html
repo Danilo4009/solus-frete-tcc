@@ -62,13 +62,14 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
   <a href="#dia-4">Dia 4 · Traces</a>
   <a href="#dia-5">Dia 5 · Alertas</a>
   <a href="#dia-6">Dia 6 · Carga</a>
+  <a href="#dia-7">Dia 7 · Produção</a>
   <a href="#runbooks">Runbooks</a>
   <a href="#comandos">Comandos</a>
 </div></nav>
 
 <main>
 <header>
-  <div class="eyebrow">Material de estudo · atualizado em 14/12/2026 · Dia 6</div>
+  <div class="eyebrow">Material de estudo · atualizado em 14/12/2026 · Dia 7</div>
   <h1>Laboratório de Observabilidade Solus Frete</h1>
   <p class="lead">Instrumentar a API do Solus Frete (Node/Express + MySQL) com métricas, logs e traces, visualizar tudo no Grafana e treinar o diagnóstico de problemas reais.</p>
 </header>
@@ -84,7 +85,7 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
     <div class="fase feito"><span class="dia">Dia 4 <span class="estado">feito</span></span><b>Traces</b><span>Caminho de um <code>POST /pedidos</code>: rota → preço → MySQL, no Tempo.</span></div>
     <div class="fase feito"><span class="dia">Dia 5 <span class="estado">feito</span></span><b>Alertas e SLO</b><span>99% sem erro, p95 &lt; 500 ms; alertas com runbook.</span></div>
     <div class="fase feito"><span class="dia">Dia 6 <span class="estado">feito</span></span><b>Carga e incidentes</b><span>k6 com até 300 clientes, 3 incidentes, um bug de concorrência corrigido e um alerta novo.</span></div>
-    <div class="fase agora"><span class="dia">Dia 7 · opcional <span class="estado">próximo</span></span><b>Produção</b><span>API do Railway enviando dados ao Grafana Cloud gratuito.</span></div>
+    <div class="fase feito"><span class="dia">Dia 7 <span class="estado">feito</span></span><b>Produção</b><span>API do Railway enviando métricas, logs e traces ao Grafana Cloud gratuito.</span></div>
   </div>
   <div class="tbl"><table>
     <tr><th>Papel</th><th>Ferramenta</th><th>Uso no laboratório</th></tr>
@@ -693,6 +694,81 @@ k6 run -e PICO=300 -e DURACAO=1m observabilidade/k6/fluxo-pedido.js</code></pre>
       <li>Ligue <code>LAB_LATENCIA_MS=300</code> e rode 100 VUs. O que acontece com o pool de conexões? Por quê?</li>
       <li>Escreva o relatório do incidente 3 como se fosse para a equipe, em até 10 linhas.</li>
       <li>Proponha um alerta que teria pego a queda de 46 s sem disparar a cada oscilação.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ================= DIA 7 ================= -->
+<section id="dia-7">
+  <div class="cab"><div class="eyebrow">Dia 7</div><h2>Produção no Grafana Cloud</h2><span class="meta">commits bae8e52 e bf30a70</span></div>
+  <p>Objetivo: a API real, rodando no Railway, enviar métricas, logs e traces para o Grafana Cloud gratuito, sem mudar uma linha de código, só com variáveis de ambiente.</p>
+
+  <div class="bloco">
+    <h3>Em uma frase</h3>
+    <p>Tudo o que foi construído no laboratório passou a valer para a API de verdade: as mesmas métricas, os mesmos logs e os mesmos traces agora chegam ao Grafana Cloud a partir do Railway.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>O caminho até a produção</h3>
+    <ol>
+      <li><b>Verificar o banco antes de mexer.</b> O trabalho não commitado de restrição de horário já rodava em produção e grava em 6 colunas novas. Consultei a estrutura de dentro do contêiner da API (<code>railway ssh --service api</code>), sem alterar nada: as colunas existiam.</li>
+      <li><b>Integrar o laboratório na <code>main</code></b> (commit bae8e52). O merge foi feito numa pasta temporária. Houve um conflito só, em <code>pedidos.js</code>, porque a correção do código do pedido existia dos dois lados. A <code>main</code> avançou com <code>git stash</code> → <code>merge --ff-only</code> → <code>git stash pop</code>, preservando o trabalho não commitado, com uma cópia de segurança em patch antes.</li>
+      <li><b>Deploy com a telemetria desligada.</b> Sem as variáveis, a API roda como antes; a única diferença visível são os logs em JSON.</li>
+      <li><b>Criar a stack no Grafana Cloud</b> e gerar o token no bloco OpenTelemetry.</li>
+      <li><b>Cadastrar as variáveis</b> no serviço <code>api</code> do Railway. O Railway reinicia a API sozinho.</li>
+    </ol>
+<pre><code>OTEL_SERVICE_NAME=solus-frete-api
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment=producao
+OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-prod-sa-east-1.grafana.net/otlp
+OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic%20...   (contém o token: nunca em chat ou commit)</code></pre>
+    <p class="nota">É a recompensa do <code>if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT)</code> do Dia 2: o mesmo código roda com ou sem observabilidade, e trocar o destino (laboratório ou nuvem) é só configuração.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>O incidente da configuração</h3>
+    <p>Os dois valores foram salvos com <code>&lt;</code> e <code>&gt;</code> em volta, que eram os marcadores das instruções. O resultado foi o pior tipo de falha: <b>nenhum erro visível</b>. A API funcionava normalmente e a telemetria simplesmente não saía.</p>
+    <p>O diagnóstico foi feito de dentro do contêiner, testando o envio e mostrando só o código HTTP, nunca o token:</p>
+<pre><code>endpoint:  &lt;https://...grafana.net/otlp&gt;  → "Failed to parse URL"
+cabeçalho: chave lida como "&lt;Authorization" → sem autenticação
+
+depois da correção:
+metrics -&gt; HTTP 200 | traces -&gt; HTTP 200 | logs -&gt; HTTP 204</code></pre>
+    <p class="nota">Lição: falha de telemetria é silenciosa. Vale um alerta de ausência de dados, por exemplo <code>absent(http_server_request_duration_seconds_count{job="solus-frete-api"})</code> por 15 minutos. Com o Railway em modo Sleeping, porém, ficar sem dados de madrugada pode ser normal.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Verificação</h3>
+    <p>Tráfego real às 12:06: 120 requisições com sucesso e 4 logins errados de propósito, sem criar pedidos para não sujar o banco de demonstração. No Grafana Cloud, nas últimas 3 horas:</p>
+    <div class="tbl"><table>
+      <tr><th>Sinal</th><th>Fonte</th><th>Resultado</th></tr>
+      <tr><td>Métricas</td><td><code>grafanacloud-…-prom</code></td><td><code>/cotacao</code>, <code>/catalogo/veiculos</code> e <code>/pedidos</code> com 40 requisições cada; <code>/auth/login</code> com 5.</td></tr>
+      <tr><td>Logs</td><td><code>grafanacloud-…-logs</code></td><td>131 linhas, incluindo os 4 “Login falhou” e as respostas 401.</td></tr>
+      <tr><td>Traces</td><td><code>grafanacloud-…-traces</code></td><td><code>POST /cotacao</code> com os 5 SELECTs, <code>cotacao.montar</code>, <code>cotacao.selecionar_ofertas</code> e os middlewares do Express.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="bloco">
+    <h3>O dashboard na nuvem</h3>
+    <p>O arquivo <code>observabilidade/grafana/dashboard-producao-cloud.json</code> é o mesmo dashboard do laboratório, com 29 painéis, mas as fontes de dados viraram variáveis (<code>${DS_PROM}</code>, <code>${DS_LOKI}</code>, <code>${DS_TEMPO}</code>). Na importação, o Grafana pergunta qual fonte usar para cada uma.</p>
+    <p><b>Para importar:</b> Dashboards → New → Import → enviar <code>dashboard-solus-frete-producao.json</code> → escolher as três fontes <code>grafanacloud-…</code> (prom, logs e traces).</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Segurança</h3>
+    <ul>
+      <li>O token criado só permite <b>enviar</b> dados. Para ler é preciso outro token.</li>
+      <li>Os logs usam <code>redact</code> (Dia 3): senha, token e telefone não saem do servidor.</li>
+      <li>As variáveis <code>LAB_*</code> não existem em produção: as falhas simuladas ficam desligadas.</li>
+    </ul>
+  </div>
+
+  <div class="bloco">
+    <h3>Exercícios</h3>
+    <ol>
+      <li>Compare a latência da cotação no laboratório (cerca de 3 ms) com a da produção. De onde vem a diferença?</li>
+      <li>Com o Railway em Sleeping, o que os gráficos mostram durante a madrugada? Isso atrapalha os alertas?</li>
+      <li>Recrie os alertas do Dia 5 na nuvem: no <code>grafana/alertas.js</code>, troque o uid <code>prometheus</code> pelo uid da fonte do Grafana Cloud.</li>
+      <li>Escreva o alerta de ausência de dados e decida quanto tempo de silêncio é aceitável.</li>
     </ol>
   </div>
 </section>

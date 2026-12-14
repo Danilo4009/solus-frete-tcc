@@ -420,6 +420,18 @@ o parceiro escolhido. `POST /pedidos/:id/recusar-parceiro` existe apenas no prot
 simular a recusa; o pedido volta a `cotado`, `GET /pedidos/:id/cotacao` traz as opções
 sem o parceiro que recusou e `POST /pedidos/:id/parceiro` escolhe outro.
 
+## Monitoramento
+
+A API emite métricas, logs e traces (OpenTelemetry). Em produção, os dados vão para o Grafana Cloud;
+no laboratório local (`observabilidade/`), para Grafana, Prometheus, Loki e Tempo em Docker. Há dois
+SLOs (99% sem erro; 95% das cotações e pedidos em até 500 ms), quatro alertas e testes de carga com k6.
+
+O monitoramento encontrou e ajudou a corrigir dois bugs reais: a API caía quando o MySQL ficava
+indisponível, e pedidos simultâneos recebiam código duplicado (16% de falhas com 300 usuários; 0% depois).
+
+Arquitetura, evidências (prints de produção e do laboratório), resultados e como reproduzir:
+[docs/monitoramento.md](docs/monitoramento.md).
+
 ## Como contribuir
 
 1. Crie uma branch a partir da `main`: `git checkout -b minha-feature`.

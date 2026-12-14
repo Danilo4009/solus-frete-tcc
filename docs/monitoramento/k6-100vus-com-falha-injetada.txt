@@ -1,0 +1,17 @@
+    ✓ 'p(95)<500' p(95)=11.56ms
+    ✓ 'p(95)<500' p(95)=24.29ms
+    ✗ 'rate<0.01' rate=2.25%
+    ✓ login ok
+    ✓ catalogo 200
+    ✓ cotacao 200
+    ✗ pedido 201
+      ↳  82% — ✓ 1125 / ✗ 234
+    pedidos_criados................: 1125   4.356587/s
+    http_req_duration..............: avg=5.39ms min=842µs  med=3.68ms max=142.24ms p(90)=10.09ms p(95)=13.57ms
+      { expected_response:true }...: avg=5.45ms min=1ms    med=3.73ms max=142.24ms p(90)=10.21ms p(95)=13.67ms
+      { rota:cotacao }.............: avg=5.38ms min=1.44ms med=4.06ms max=126.93ms p(90)=8.83ms  p(95)=11.56ms
+      { rota:pedido }..............: avg=10.8ms min=842µs  med=9.36ms max=142.24ms p(90)=18.63ms p(95)=24.29ms
+    http_reqs......................: 10392  40.243243/s
+    iteration_duration.............: avg=4s     min=2.03s  med=4.01s  max=5.96s    p(90)=5.11s   p(95)=5.39s  
+    iterations.....................: 4516   17.488307/s
+    vus_max........................: 100    min=100          max=100

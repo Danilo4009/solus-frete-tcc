@@ -265,8 +265,9 @@
         "sortOrder": 1,
         "maxItems": 10,
         "groupMode": "default",
-        "alertInstanceLabelFilter": ""
-      }
+        "alertInstanceLabelFilter": "{servico=\"solus-frete-api\"}"
+      },
+      "description": "Só alertas com o rótulo servico=solus-frete-api (a stack tem alertas de outros serviços)."
     },
     {
       "type": "row",
