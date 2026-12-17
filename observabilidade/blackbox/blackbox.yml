@@ -1,0 +1,33 @@
+# Blackbox Exporter do Solus Frete: testa a plataforma "de fora", como um usuario.
+# Cada modulo e um tipo de sonda. O Prometheus/Collector chama /probe?module=X&target=URL.
+modules:
+  # Pagina ou rota publica: precisa responder 2xx em ate 5 s.
+  http_2xx:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      valid_status_codes: []   # vazio = qualquer 2xx
+
+  # Health da API: alem do 200, o corpo precisa dizer que o banco esta conectado.
+  http_health_solus:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      fail_if_body_not_matches_regexp:
+        - '"banco":"conectado"'
+
+  # Rota de catalogo: tem que devolver JSON (uma lista).
+  http_catalogo_json:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      fail_if_body_not_matches_regexp:
+        - '^\['
+
+  # Porta TCP aberta (ex.: o MySQL do laboratorio).
+  tcp_connect:
+    prober: tcp
+    timeout: 5s

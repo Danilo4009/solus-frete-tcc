@@ -45,6 +45,23 @@ services:
       HTTP_PORT: 8080
       LOG_IGNORE_PATH: /ping
 
+  # Monitoramento sintetico: Blackbox Exporter testa as URLs de fora (como um usuario).
+  blackbox:
+    image: prom/blackbox-exporter:latest
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ./blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    ports:
+      - "9115:9115"   # http://localhost:9115 mostra as ultimas sondas
+
+  # Raspa o Blackbox a cada 15 s e envia as metricas por OTLP ao LGTM.
+  coletor-blackbox:
+    image: otel/opentelemetry-collector-contrib:latest
+    command: ["--config=/etc/otelcol/config.yml"]
+    volumes:
+      - ./blackbox/collector.yml:/etc/otelcol/config.yml:ro
+    depends_on: [blackbox, lgtm]
+
   lgtm:
     image: grafana/otel-lgtm:latest
     environment:

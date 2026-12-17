@@ -54,6 +54,13 @@ module.exports = {
         condicao: 'gt', limite: 0.5, para: '1m', runbook: 'latencia',
         resumo: 'Clientes estão esperando mais de meio segundo para cotar ou pedir frete.',
       }),
+      // Blackbox: a sonda externa falhou (fora do ar, timeout, codigo errado ou banco desconectado no /health).
+      // Uma serie por alvo, entao o aviso diz QUAL URL caiu (rotulos plataforma e alvo).
+      regra({
+        uid: 'solus-sonda-falhando', titulo: 'Sonda externa falhando (Blackbox)', severidade: 'critico',
+        expr: 'probe_success', condicao: 'lt', limite: 1, para: '1m', runbook: 'sonda',
+        resumo: 'Uma URL da plataforma não responde como um usuário espera há mais de 1 min.',
+      }),
     ],
   },
 };

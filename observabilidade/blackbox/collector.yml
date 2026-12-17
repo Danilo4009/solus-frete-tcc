@@ -1,0 +1,53 @@
+# Coletor OpenTelemetry que "raspa" o Blackbox Exporter e manda as metricas
+# por OTLP para o LGTM (as mesmas que o Prometheus de la mostra no Grafana).
+receivers:
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: blackbox-http
+          scrape_interval: 15s
+          metrics_path: /probe
+          params: { module: [http_2xx] }
+          static_configs:
+            - targets: ['https://web-production-c8c35.up.railway.app/']
+              labels: { plataforma: producao, alvo: web }
+          relabel_configs: &relabel
+            - { source_labels: [__address__], target_label: __param_target }
+            - { source_labels: [__param_target], target_label: instance }
+            - { target_label: __address__, replacement: 'blackbox:9115' }
+        - job_name: blackbox-health
+          scrape_interval: 15s
+          metrics_path: /probe
+          params: { module: [http_health_solus] }
+          static_configs:
+            - targets: ['https://api-production-8f0ad.up.railway.app/health']
+              labels: { plataforma: producao, alvo: api-health }
+            - targets: ['http://api:3333/health']
+              labels: { plataforma: lab, alvo: api-health }
+          relabel_configs: *relabel
+        - job_name: blackbox-catalogo
+          scrape_interval: 30s
+          metrics_path: /probe
+          params: { module: [http_catalogo_json] }
+          static_configs:
+            - targets: ['https://api-production-8f0ad.up.railway.app/catalogo/veiculos']
+              labels: { plataforma: producao, alvo: api-catalogo }
+            - targets: ['http://api:3333/catalogo/veiculos']
+              labels: { plataforma: lab, alvo: api-catalogo }
+          relabel_configs: *relabel
+        - job_name: blackbox-tcp
+          scrape_interval: 15s
+          metrics_path: /probe
+          params: { module: [tcp_connect] }
+          static_configs:
+            - targets: ['mysql:3306']
+              labels: { plataforma: lab, alvo: mysql }
+          relabel_configs: *relabel
+exporters:
+  otlphttp:
+    endpoint: http://lgtm:4318
+service:
+  pipelines:
+    metrics:
+      receivers: [prometheus]
+      exporters: [otlphttp]

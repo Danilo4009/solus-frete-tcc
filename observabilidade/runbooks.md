@@ -36,3 +36,15 @@ com a taxa geral normal: as outras rotas diluem o problema.
    - Spans `SELECT`/`COMMIT` largos → banco lento (pool cheio? painel "Conexões MySQL em uso").
    - Espaço vazio antes do handler → algo antes da rota (middleware, atraso artificial).
 3. Volume subiu muito? Painel de req/s. Considerar mais recursos.
+
+## Sonda externa falhando (Blackbox) {#runbooks-sonda}
+
+**O que significa:** o Blackbox Exporter, que acessa a plataforma de fora como um usuário, não recebeu a resposta esperada da URL indicada nos rótulos `plataforma` e `alvo` por mais de 1 minuto.
+
+**Diagnóstico rápido**
+1. Abra o dashboard *Solus Frete · Disponibilidade (Blackbox)* e veja qual alvo está vermelho.
+2. Rode a sonda na mão e leia o motivo: `curl 'localhost:9115/probe?module=http_health_solus&target=URL&debug=true'`.
+3. `probe_http_status_code` = 0 → não houve resposta (serviço parado, DNS ou timeout). 5xx → erro na aplicação. 503 no `/health` → o banco caiu: siga o runbook **Banco de dados indisponível**.
+4. Se for produção, confira se o serviço está como *Sleeping* ou *Crashed* no Railway.
+
+**Diferença para os outros alertas:** as métricas da API (RED) só existem se a API estiver viva para enviá-las. A sonda pega exatamente o caso em que a API morreu por inteiro, ou em que o problema está antes dela (DNS, certificado, rede).

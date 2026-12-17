@@ -63,6 +63,7 @@ th{font-weight:600;color:var(--muted);font-size:.84rem}
   <a href="#dia-5">Dia 5 · Alertas</a>
   <a href="#dia-6">Dia 6 · Carga</a>
   <a href="#dia-7">Dia 7 · Produção</a>
+  <a href="#dia-8">Dia 8 · Blackbox</a>
   <a href="#runbooks">Runbooks</a>
   <a href="#comandos">Comandos</a>
 </div></nav>
@@ -774,6 +775,64 @@ metrics -&gt; HTTP 200 | traces -&gt; HTTP 200 | logs -&gt; HTTP 204</code></pre
 </section>
 
 <!-- ================= RUNBOOKS ================= -->
+<section id="dia-8">
+  <div class="cab"><div class="eyebrow">Dia 8</div><h2>Monitoramento sintético com Blackbox Exporter</h2><span class="meta">lab/observabilidade</span></div>
+  <p>Objetivo: vigiar a plataforma <b>de fora</b>, como um usuário faria, para detectar até o caso em que a API morre por inteiro e não consegue mais avisar nada.</p>
+
+  <div class="bloco">
+    <h3>Em uma frase</h3>
+    <p>Um robô (Blackbox Exporter) acessa a cada 15 s a web, o <code>/health</code> e o catálogo, em produção e no laboratório, e mede se respondeu, com qual código, em quanto tempo e se o conteúdo está certo.</p>
+  </div>
+
+  <div class="bloco">
+    <h3>Caixa branca × caixa preta</h3>
+    <table><thead><tr><th></th><th>Caixa branca (Dias 2–7)</th><th>Caixa preta (Dia 8)</th></tr></thead><tbody>
+      <tr><td>Quem mede</td><td>A própria API (OpenTelemetry)</td><td>Um agente externo</td></tr>
+      <tr><td>Responde</td><td><i>Por que</i> está lento ou falhando</td><td><i>Se</i> o usuário consegue usar</td></tr>
+      <tr><td>Se a API morre</td><td>Fica sem dados (No Data)</td><td>Detecta: <code>probe_success = 0</code></td></tr>
+      <tr><td>DNS, TLS e rede</td><td>Não vê</td><td>Vê</td></tr>
+    </tbody></table>
+  </div>
+
+  <div class="bloco">
+    <h3>Como foi montado</h3>
+<pre><code>blackbox (:9115)  &lt;-- /probe?module=X&amp;target=URL --  coletor-blackbox (OTel Collector)
+                                                            | OTLP
+                                                            v
+                                                lgtm (Prometheus + Grafana)</code></pre>
+    <ul>
+      <li><code>blackbox/blackbox.yml</code>: os <b>módulos</b>. <code>http_2xx</code> (web); <code>http_health_solus</code> (exige <code>"banco":"conectado"</code> no corpo, porque 200 sozinho não basta); <code>http_catalogo_json</code> (exige uma lista JSON); <code>tcp_connect</code> (porta do MySQL do lab).</li>
+      <li><code>blackbox/collector.yml</code>: os <b>alvos</b>. O truque do <code>relabel_configs</code>: a URL vira o parâmetro <code>target</code>, e quem é raspado é sempre <code>blackbox:9115</code>.</li>
+      <li>Os rótulos <code>plataforma</code> (producao ou lab) e <code>alvo</code> (web, api-health, api-catalogo, mysql) identificam cada sonda: são 6 ao todo.</li>
+    </ul>
+  </div>
+
+  <div class="bloco">
+    <h3>Métricas e consultas</h3>
+    <table><thead><tr><th>Métrica</th><th>O que é</th></tr></thead><tbody>
+      <tr><td><code>probe_success</code></td><td>1 = passou, 0 = falhou</td></tr>
+      <tr><td><code>probe_duration_seconds</code></td><td>Tempo total da sonda</td></tr>
+      <tr><td><code>probe_http_status_code</code></td><td>Código HTTP (0 = nem respondeu)</td></tr>
+      <tr><td><code>probe_http_duration_seconds{phase}</code></td><td>DNS, conexão, TLS, processamento, transferência</td></tr>
+      <tr><td><code>probe_ssl_earliest_cert_expiry</code></td><td>Quando o certificado TLS vence</td></tr>
+    </tbody></table>
+<pre><code>avg_over_time(probe_success[24h]) * 100            # disponibilidade % em 24 h
+(probe_ssl_earliest_cert_expiry - time()) / 86400   # dias até o certificado vencer
+curl 'localhost:9115/probe?module=http_health_solus&amp;target=URL&amp;debug=true'   # depurar</code></pre>
+  </div>
+
+  <div class="bloco">
+    <h3>Resultado</h3>
+    <ul>
+      <li>As 6 sondas passaram. O <code>/health</code> de produção respondeu em cerca de 0,23 s, e o certificado do Railway vence em cerca de 69 dias.</li>
+      <li>Novo dashboard <b>Solus Frete · Disponibilidade (Blackbox)</b> e novo alerta <b>Sonda externa falhando</b> (<code>probe_success &lt; 1</code> por 1 min, uma instância por alvo).</li>
+      <li><b>Teste de falha:</b> parei a API do lab. As sondas do lab foram a 0 em menos de 40 s, e a notificação chegou ao webhook <b>104 s</b> depois da parada. Produção continuou em 1.</li>
+    </ul>
+    <p class="nota"><b>Pegadinha:</b> a sonda tinha o rótulo <code>ambiente</code>, e a regra de alerta também define <code>ambiente=laboratorio</code>. O rótulo da regra sobrescreveu o da série, e o alerta não dizia mais se era produção ou lab. Por isso o rótulo virou <code>plataforma</code>. Regra prática: rótulos fixos da regra nunca podem ter o mesmo nome que rótulos dos dados.</p>
+    <p class="nota"><b>Limitação:</b> as sondas de produção saem do seu Mac; com ele desligado, ninguém vigia. O equivalente gerenciado é o <b>Synthetic Monitoring</b> do Grafana Cloud, com sondas em várias regiões, incluindo São Paulo.</p>
+  </div>
+</section>
+
 <section id="runbooks">
   <div class="cab"><div class="eyebrow">Referência</div><h2>Runbooks</h2></div>
   <p>Cada alerta do Grafana traz um link para o roteiro correspondente abaixo.</p>
@@ -823,6 +882,16 @@ metrics -&gt; HTTP 200 | traces -&gt; HTTP 200 | logs -&gt; HTTP 204</code></pre
           <li>Espaço vazio antes do handler → algo antes da rota (middleware, atraso artificial).</li>
         </ul></li>
       <li>O volume subiu muito? Painel de req/s. Se sim, considere mais recursos.</li>
+    </ol>
+  </div>
+  <div class="bloco" id="runbooks-sonda">
+    <h3>Sonda externa falhando (Blackbox) <span class="estado">crítico</span></h3>
+    <p><b>Sinal:</b> uma URL (rótulos <code>plataforma</code> e <code>alvo</code>) não respondeu como esperado por 1 minuto.</p>
+    <ol>
+      <li>No dashboard Disponibilidade (Blackbox), veja qual alvo está vermelho.</li>
+      <li>Rode a sonda com <code>&amp;debug=true</code> e leia o motivo.</li>
+      <li>Código 0 → sem resposta (serviço parado, DNS ou timeout). 5xx → erro na aplicação. 503 no <code>/health</code> → banco: siga o roteiro do banco.</li>
+      <li>Em produção, veja se o serviço está como <i>Sleeping</i> ou <i>Crashed</i> no Railway.</li>
     </ol>
   </div>
 </section>

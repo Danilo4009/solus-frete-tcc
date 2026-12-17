@@ -16,6 +16,7 @@ Plano completo: https://claude.ai/artifact/NbF8fpSb1bTaL5sAyg85bL
 | 5 | Alertas e SLO | [estudo/dia-05-alertas-slo.md](estudo/dia-05-alertas-slo.md) |
 | 6 | Carga e incidentes | [estudo/dia-06-carga-incidentes.md](estudo/dia-06-carga-incidentes.md) |
 | 7 | Produção (Grafana Cloud) | [estudo/dia-07-producao-grafana-cloud.md](estudo/dia-07-producao-grafana-cloud.md) |
+| 8 | Monitoramento sintético (Blackbox Exporter) | [estudo/dia-08-blackbox-exporter.md](estudo/dia-08-blackbox-exporter.md) |
 
 ## Subir e parar
 
